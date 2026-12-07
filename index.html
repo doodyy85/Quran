@@ -39,7 +39,7 @@ body.zoom #mushaf{overflow-x:hidden;scroll-snap-type:none}
 .mp{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;overflow:hidden;direction:ltr;padding:var(--hdr) 0 var(--ftr)}
 .mp.zm{overflow:auto;-webkit-overflow-scrolling:touch}
 .pg{position:relative;margin:auto;flex:none;direction:rtl}
-.mph{position:absolute;bottom:100%;left:0;right:0;margin-bottom:5px;height:38px;display:grid;grid-template-columns:42% 16% 42%;align-items:center;background:var(--ban) center/100% 100% no-repeat}
+.mph{position:absolute;bottom:100%;left:0;right:0;margin-bottom:5px;height:38px;display:grid;grid-template-columns:1fr 18% 1fr;padding:0 8%;align-items:center;background:var(--ban) center/100% 100% no-repeat}
 .mpn{position:absolute;top:100%;left:0;right:0;text-align:center;font-size:18px;color:var(--green);padding-top:3px;line-height:1.25;font-weight:700}
 .rg{font-size:13px;font-weight:400;opacity:.85;display:block}
 .fr{position:relative;flex:none;border:calc(var(--bw)/2) solid transparent;border-image:var(--fi) 40/calc(var(--bw)/2) round;background:var(--paper);box-shadow:0 8px 22px #0004}
@@ -60,7 +60,7 @@ html[data-inv="1"] .hl{background:rgba(201,162,74,.5);mix-blend-mode:screen}
 }
 .sbtn{font-size:16px;font-weight:700;color:var(--green);background:color-mix(in srgb,var(--gold) 22%,transparent);border:1px solid var(--gold);border-radius:10px;padding:1px 12px}
 #msg{margin:auto;text-align:center;padding:30px 10px;font-size:20px}
-#np{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));background:#173a2bee;color:#fff;border:1px solid var(--gold);border-radius:20px;padding:4px 14px;font-size:15px;z-index:5;display:none}
+#np{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bar) 94%,transparent);color:#fff;border:1px solid var(--acc);border-radius:20px;padding:4px 14px;font-size:15px;z-index:5;display:none}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);transform:translateX(-50%);background:#000c;color:#fff;border-radius:18px;padding:6px 16px;font-size:16px;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none}
 #toast.on{opacity:1}
 .sheet{position:fixed;inset:auto 0 0 0;max-height:78vh;overflow:auto;background:var(--paper);color:var(--ink);border-top:3px solid var(--gold);border-radius:20px 20px 0 0;padding:0 16px 24px;font-size:17px;line-height:1.8;overscroll-behavior:contain;transform:translateY(105%);transition:transform .25s;z-index:9;box-shadow:0 -6px 24px #0005}
@@ -92,7 +92,7 @@ html[data-inv="1"] .hl{background:rgba(201,162,74,.5);mix-blend-mode:screen}
 .btn.o{background:none;color:var(--ink);border-color:#c9a24a}
 .qi{display:flex;gap:8px;margin-bottom:6px}.qi input{flex:1;font-size:18px;border:1.5px solid var(--gold);background:var(--paper);color:var(--ink);border-radius:12px;padding:6px 10px;min-width:0}
 #bk{position:fixed;inset:0;background:#0006;z-index:8;opacity:0;pointer-events:none;transition:opacity .25s}#bk.on{opacity:1;pointer-events:auto}
-#sel{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:7;display:none;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;background:#173a2bf2;color:#fff;border:1px solid var(--gold);border-radius:18px;padding:6px 8px;font-size:15px}
+#sel{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:7;display:none;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;background:color-mix(in srgb,var(--bar) 96%,transparent);color:#fff;border:1px solid var(--acc);border-radius:18px;padding:6px 8px;font-size:15px}
 #sel span{flex:1 0 100%;text-align:center;color:var(--gold);font-weight:700}
 #sel button{font-size:15px;color:#fff;background:#ffffff1f;border:1px solid #ffffff44;border-radius:12px;padding:6px 10px}
 #sel button.p{background:var(--gold);color:#1b1a17;font-weight:700;border-color:var(--gold)}
@@ -101,7 +101,7 @@ html[data-inv="1"] .hl{background:rgba(201,162,74,.5);mix-blend-mode:screen}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ffd76a}
 
 html[data-frame=orn]{--bw:40px}
-.mph>span,.mph .sbtn{display:block;background:none!important;border:0!important;border-radius:0;clip-path:none;padding:0 6px;text-align:center;color:var(--green);font-weight:700;font-size:15px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit}
+.mph>span,.mph .sbtn{display:block;background:none!important;border:0!important;border-radius:0;clip-path:none;padding:0 6px;text-align:center;color:var(--ink);font-weight:700;font-size:15px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit}
 .mkc{position:absolute;background:var(--acc);mix-blend-mode:lighten;pointer-events:none}
 html[data-inv="1"] .mkc{mix-blend-mode:multiply}
 .cv{position:absolute;background:var(--paper);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--green) 22%,transparent)}
@@ -136,6 +136,7 @@ html[data-inv="1"] .mkc{mix-blend-mode:multiply}
 <div id="act" class="sheet"><div class="sh"><span id="acT"></span><button id="acx">إغلاق</button></div><div id="acB"></div></div>
 <div id="bmsheet" class="sheet"><div class="sh"><span>العلامات</span><button id="bmc">إغلاق</button></div><div id="bmbody"></div></div>
 <div id="kh" class="sheet"><div class="sh"><span>الختمات</span><button id="khc">إغلاق</button></div><div id="khb"></div></div>
+<div id="hz" class="sheet"><div class="sh"><span>خطط الحفظ</span><button id="hzc">إغلاق</button></div><div id="hzb"></div></div>
 <div id="hf" class="sheet st"><div class="sh"><span>التحفيظ</span><button id="hfc">إغلاق</button></div><div id="hfb"></div></div>
 <audio id="aud" preload="auto"></audio>
 <script>
@@ -176,14 +177,14 @@ function ornSVG(c){
   const svg=`<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='120' height='120' viewBox='0 0 120 120'><defs>${E}${C}</defs>${u('E','translate(40 0)')}${u('E','translate(40 120) scale(1 -1)')}${u('E','matrix(0 1 1 0 0 40)')}${u('E','matrix(0 1 -1 0 120 40)')}${u('C')}${u('C','translate(120 0) scale(-1 1)')}${u('C','translate(0 120) scale(1 -1)')}${u('C','translate(120 120) scale(-1 -1)')}</svg>`;
   return 'data:image/svg+xml,'+encodeURIComponent(svg);
 }
-function banSVG(c){
-  const t=c+'26',svg=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 40' preserveAspectRatio='none'>`+
-  `<path d='M3 20L15 3H178V37H15Z' fill='${t}' stroke='${c}' stroke-width='1.6' stroke-linejoin='round'/><path d='M8 20L17 6.5H174V33.5H17Z' fill='none' stroke='${c}' stroke-width='.7'/>`+
-  `<path d='M397 20L385 3H222V37H385Z' fill='${t}' stroke='${c}' stroke-width='1.6' stroke-linejoin='round'/><path d='M392 20L383 6.5H226V33.5H383Z' fill='none' stroke='${c}' stroke-width='.7'/>`+
-  `<circle cx='200' cy='20' r='17.5' fill='#fff' stroke='${c}' stroke-width='1.6'/><circle cx='200' cy='20' r='14.2' fill='none' stroke='${c}' stroke-width='.6'/>`+
-  `<rect x='191' y='11' width='18' height='18' fill='${c}'/><rect x='191' y='11' width='18' height='18' fill='${c}' transform='rotate(45 200 20)'/>`+
-  `<circle cx='200' cy='20' r='6.5' fill='#fff'/><circle cx='200' cy='20' r='3.5' fill='${c}'/>`+
-  `<path d='M179 20L183 16L187 20L183 24ZM213 20L217 16L221 20L217 24Z' fill='${c}'/></svg>`;
+function banSVG(c,paper){
+  const t=c+'33',w=paper||'#fff';
+  const cap=d=>{const X=v=>d===1?v:400-v;return `<path d='M${X(2)} 20L${X(31)} 2V38Z' fill='${c}'/><path d='M${X(8)} 20L${X(27)} 6.5V33.5Z' fill='none' stroke='${w}' stroke-width='.9'/><path d='M${X(13)} 20L${X(23)} 12V28Z' fill='${w}'/><circle cx='${X(21)}' cy='20' r='1.5' fill='${c}'/>`;};
+  const pill=x=>`<rect x='${x}' y='4' width='132' height='32' rx='7' fill='${w}' stroke='${c}' stroke-width='1.5'/><rect x='${x+3.5}' y='7.5' width='125' height='25' rx='4.5' fill='none' stroke='${c}' stroke-width='.6'/>`;
+  const link=(x0,x1)=>`<path d='M${x0} 20L${(x0+x1)/2} 9L${x1} 20L${(x0+x1)/2} 31Z' fill='${t}' stroke='${c}' stroke-width='.9'/>`;
+  const petals=[...Array(8)].map((_,k)=>`<circle cx='${200+14.2*Math.cos(k*Math.PI/4)}' cy='${20+14.2*Math.sin(k*Math.PI/4)}' r='4.2' fill='${k%2?c:t}' stroke='${c}' stroke-width='.8'/>`).join('');
+  const svg=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 40' preserveAspectRatio='none'>${cap(1)}${cap(-1)}${pill(33)}${pill(235)}${link(165,184)}${link(216,235)}${petals}`+
+   `<circle cx='200' cy='20' r='12.4' fill='${w}' stroke='${c}' stroke-width='1.5'/><rect x='193' y='13' width='14' height='14' fill='${c}'/><rect x='193' y='13' width='14' height='14' fill='${c}' transform='rotate(45 200 20)'/><circle cx='200' cy='20' r='4.6' fill='${w}'/><circle cx='200' cy='20' r='2' fill='${c}'/></svg>`;
   return 'data:image/svg+xml,'+encodeURIComponent(svg);
 }
 const S=JSON.parse(localStorage.getItem('rub3')||'{}');
@@ -193,7 +194,7 @@ $('rec').value=S.rec||'Alafasy_128kbps';
 const save=()=>localStorage.setItem('rub3',JSON.stringify({rub,rec:$('rec').value,...ST}));
 function applyTheme(){const t=TH[ST.theme]||TH.light,r=document.documentElement;
   for(const k of ['soft','paper','bar','ink','green','gold'])r.style.setProperty('--'+k,t[k]);
-  r.dataset.inv=t.inv;r.style.setProperty('--veil',ST.veil);{const A=ACC[ST.acc];if(A){r.style.setProperty('--bar',A.bar);if(!t.inv)r.style.setProperty('--green',A.c);}}r.style.setProperty('--acc',accColor());r.style.setProperty('--ban','url("'+banSVG(accColor())+'")');r.style.setProperty('--tfs',ST.tfs+'px');}
+  r.dataset.inv=t.inv;r.style.setProperty('--veil',ST.veil);{const A=ACC[ST.acc];if(A){r.style.setProperty('--bar',A.bar);if(!t.inv)r.style.setProperty('--green',A.c);}}r.style.setProperty('--acc',accColor());r.style.setProperty('--ban','url("'+banSVG(accColor(),TH[ST.theme].paper)+'")');r.style.setProperty('--tfs',ST.tfs+'px');}
 function applyFrame(){const r=document.documentElement;r.dataset.frame=ST.frame;
   if(PAL[ST.frame])r.style.setProperty('--fi','url("'+frameSVG(PAL[ST.frame])+'")');
   if(ST.frame==='orn')r.style.setProperty('--fi','url("'+ornSVG(accColor())+'")');}
@@ -203,7 +204,7 @@ for(let k=0;k<8;k++)$('rub').add(new Option(RUB_NAMES[k],k));
 function sync(){$('juz').value=Math.ceil(rub/8);$('rub').value=(rub-1)%8;}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800);}
 let HF={on:false},curP=0;const RV=new Set();
-const sheets=['sheet','ssheet','set','srsheet','act','bmsheet','hf','kh'];
+const sheets=['sheet','ssheet','set','srsheet','act','bmsheet','hf','kh','hz'];
 const openS=id=>{sheets.forEach(s=>$(s).classList.remove('open'));$(id).classList.add('open');$('bk').classList.add('on');};
 function closeAll(){sheets.forEach(s=>$(s).classList.remove('open'));$('bk').classList.remove('on');stopTaf();if(!playing)clearHl();}
 $('bk').onclick=closeAll;
@@ -452,7 +453,7 @@ function buildSettings(){
   const fr='<button class="chip'+(ST.frame==='plain'?' on':'')+'" data-fr="plain">خط ذهبي مزدوج</button><button class="chip'+(ST.frame==='orn'?' on':'')+'" data-fr="orn">زخرفة (بلون المصحف)</button>'+Object.entries(PAL).map(([k,v])=>'<button class="chip'+(ST.frame===k?' on':'')+'" data-fr="'+k+'">'+swatch(v)+v.n+'</button>').join('')+'<button class="chip'+(ST.frame==='none'?' on':'')+'" data-fr="none">بدون إطار</button>';
   const ac='<button class="chip'+(ST.acc==='auto'?' on':'')+'" data-ac="auto">تلقائي</button>'+Object.entries(ACC).map(([k,v])=>'<button class="chip'+(ST.acc===k?' on':'')+'" data-ac="'+k+'"><span class="sw" style="background:'+v.c+'"></span>'+v.n+'</button>').join('');
   const md=Object.entries(MODES).map(([k,v])=>'<button class="chip'+(ST.mode===k?' on':'')+'" data-md="'+k+'">'+v+'</button>').join('');
-  $('setb').innerHTML='<div class="chips"><button class="btn" id="hfopen">🎓 التحفيظ</button><button class="btn o" id="bmopen">🔖 العلامات</button><button class="btn o" id="khopen">📅 الختمات</button></div><h4>المظهر</h4><div class="chips">'+th+'</div><h4>لون المصحف</h4><div class="chips">'+ac+'</div><h4>الإطار</h4><div class="chips">'+fr+'</div>'+
+  $('setb').innerHTML='<div class="chips"><button class="btn" id="hfopen">🎓 التحفيظ</button><button class="btn o" id="bmopen">🔖 العلامات</button><button class="btn o" id="khopen">📅 الختمات</button><button class="btn o" id="hzopen">🧠 خطط الحفظ</button></div><h4>المظهر</h4><div class="chips">'+th+'</div><h4>لون المصحف</h4><div class="chips">'+ac+'</div><h4>الإطار</h4><div class="chips">'+fr+'</div>'+
    '<h4>وضع الحفظ</h4><div class="row"><span>إخفاء الآيات (دوس على آية تظهر)</span><button class="tg'+(ST.hide?' on':'')+'" id="tgh" aria-label="إخفاء"></button></div><div class="row"><span>تلوين أرقام الآيات بلون المصحف</span><button class="tg'+(ST.numc?' on':'')+'" id="tgn" aria-label="تلوين"></button></div><h4>تظليل ما خارج الربع</h4><div class="row"><span>إخفاء الآيات اللي مش في الربع</span><button class="tg'+(ST.shade?' on':'')+'" id="tgs" aria-label="تظليل"></button></div>'+
    '<div class="row"><span>القوة</span><input type="range" id="vs" min="45" max="95" value="'+Math.round(ST.veil*100)+'"></div>'+
    '<h4>الاستماع</h4><div class="chips">'+md+'</div>'+
@@ -465,7 +466,7 @@ function buildSettings(){
   document.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{ST.mode=b.dataset.md;save();buildSettings();});
   $('tgh').onclick=()=>{ST.hide=!ST.hide;RV.clear();save();buildSettings();if(LASTQ)pages(LASTQ);};
   $('tgn').onclick=()=>{ST.numc=!ST.numc;save();buildSettings();if(LASTQ)pages(LASTQ);};
-  $('khopen').onclick=openKh;
+  $('khopen').onclick=openKh;$('hzopen').onclick=openHz;
   $('tgs').onclick=()=>{ST.shade=!ST.shade;save();buildSettings();if(LASTQ)pages(LASTQ);};
   $('vs').oninput=e=>{ST.veil=e.target.value/100;document.documentElement.style.setProperty('--veil',ST.veil);};
   $('vs').onchange=save;
@@ -668,6 +669,107 @@ function hfEnded(){
   if(wait)setTimeout(nxt,wait);else nxt();
 }
 $('hfc').onclick=closeAll;
+// ---------- خطط الحفظ والمراجعة ----------
+const JSTART=[1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582];
+const VCS=(()=>{let c=0;return VC.map(v=>c+=v);})();
+function gToSN(g){let s=0;while(VCS[s]<g)s++;return [s+1,g-(s?VCS[s-1]:0)];}
+let HZ=[];try{HZ=JSON.parse(localStorage.getItem('rub3hz')||'[]');}catch(e){}
+const saveHz=()=>localStorage.setItem('rub3hz',JSON.stringify(HZ));
+const AYC={};
+function hzAy(order){
+  if(AYC[order])return AYC[order];
+  const seq=[];
+  if(order==='amma'){for(let j=30;j>=1;j--){const a=JSTART[j-1],b=j<30?JSTART[j]-1:604;for(let p=a;p<=b;p++)seq.push(p);}}
+  else for(let p=1;p<=604;p++)seq.push(p);
+  const idx={};seq.forEach((p,i)=>idx[p]=i);
+  const L=[];
+  for(let p=1;p<=604;p++)(MK[p]||[]).forEach((m,k)=>{const y=(m[2]+m[3])/2;L.push({g:CUM[p]+k+1,u:idx[p]+Math.min(1,Math.max(0,(y-60)/890))});});
+  L.sort((a,b)=>a.u-b.u||a.g-b.g);
+  return AYC[order]=L;
+}
+const cntU=(L,u)=>{let lo=0,hi=L.length;while(lo<hi){const m=(lo+hi)>>1;if(L[m].u<=u)lo=m+1;else hi=m;}return lo;};
+function hzB(p){const L=hzAy(p.order),B=[0];for(let i=1;i<=p.N;i++){const b=i===p.N?L.length:cntU(L,604*i/p.N);if(b>B[B.length-1])B.push(b);}if(B[B.length-1]<L.length)B.push(L.length);return B;}
+function segText(L,a,b){
+  const segs=[];let st=a;
+  for(let i=a+1;i<=b;i++){if(i===b||L[i].g!==L[i-1].g+1){segs.push([L[st].g,L[i-1].g]);st=i;}}
+  return segs.map(([x,y])=>{const [s1,n1]=gToSN(x),[s2,n2]=gToSN(y);return SN[s1-1]+' '+ar(n1)+(x===y?'':' ← '+(s1===s2?'':SN[s2-1]+' ')+ar(n2));}).join(' + ');
+}
+function hzInfo(p){
+  const L=hzAy(p.order),B=hzB(p),Nl=B.length-1,done=Math.min(p.L,Nl),end=B[done];
+  const info={L,B,Nl,done,end,nw:done<Nl?[B[done],B[done+1]]:null,near:null,far:null,s0:0};
+  if(done>0){
+    const uEnd=L[end-1].u;let s0=B[Math.max(0,done-5)];s0=Math.max(s0,cntU(L,uEnd-4));if(s0>=end)s0=B[done-1];
+    info.near=[s0,end];info.s0=s0;
+    if(s0>0){const uR=p.ratio*604/p.N;let a=cntU(L,p.rp||0);if(a>=s0)a=0;const b=Math.min(s0,Math.max(a+1,cntU(L,(a?L[a-1].u:0)+uR)));info.far=[a,b];}
+  }
+  return info;
+}
+const hzGet=id=>HZ.find(p=>p.id===id);
+const todayS=()=>isoD(t0());
+function hzRange(p,kind){const i=hzInfo(p);return kind==='n'?i.nw:i[kind];}
+function hzLines(L,a,b){return Math.max(1,Math.round(((L[b-1].u)-(a?L[a-1].u:0))*15));}
+async function openHz(){if(MK===null)await loadMarkers();if(!MK){toast('تعذّر تحميل بيانات الصفحات');return;}renderHz();openS('hz');}
+function renderHz(){
+  const today=todayS();
+  const cards=HZ.map(p=>{
+    const i=hzInfo(p),pages=i.end?i.L[i.end-1].u:0,pct=Math.min(100,Math.round(pages/6.04));
+    const rem=i.Nl-i.done,days=Math.ceil(rem/p.dpw*7),fin=isoD(new Date(t0().getTime()+days*DAY));
+    const row=(icon,title,kind,r,ctas)=>r?'<div class="kp">'+icon+' '+title+': '+segText(i.L,r[0],r[1])+' <small>(≈ '+ar(hzLines(i.L,r[0],r[1]))+' سطر)</small></div><div class="chips"><button class="btn o" onclick="hzOpen('+p.id+',\''+kind+'\')">📖 افتح</button><button class="btn o" onclick="hzListen('+p.id+',\''+kind+'\')">🎧 استماع</button>'+ctas+'</div>':'';
+    const newDone=p.lastN===today,revDone=p.lastR===today;
+    let h='<div class="kc"><div class="kt"><b>'+p.name+'</b><button class="mini" onclick="hzDel('+p.id+')" aria-label="حذف">🗑</button></div><div class="bar"><i style="width:'+pct+'%"></i></div><div class="ks">حفظت حوالي '+ar(Math.round(pages*10)/10)+' وجه من ٦٠٤ ('+ar(pct)+'٪) · الدرس '+ar(Math.min(i.done+1,i.Nl))+' من '+ar(i.Nl)+' · '+ar(p.dpw)+' أيام في الأسبوع · متوقّع تخلص '+(rem?fin:'—')+'</div>';
+    if(!i.nw)h+='<div class="kp">ما شاء الله — خلّصت الحفظ كله 🎉</div>';
+    else h+=row('📗',newDone?'درس بكرة (حفظت النهارده ✓)':'الحفظ الجديد','n',i.nw,newDone?'':'<button class="btn" onclick="hzDone('+p.id+')">✓ حفظت</button>');
+    h+=row('🔁','مراجعة قريبة','near',i.near,'')+row('🗓','مراجعة بعيدة','far',i.far,'');
+    if(i.near||i.far)h+='<div class="chips" style="margin-top:6px">'+(revDone?'<button class="btn o" disabled>✓ راجعت النهارده</button>':'<button class="btn" onclick="hzRev('+p.id+')">✓ راجعت</button>')+'</div>';
+    h+='<div class="chips" style="margin-top:6px"><button class="btn o" onclick="hzEdit('+p.id+')">تعديل التقدّم</button></div></div>';
+    return h;
+  }).join('');
+  const op=(arr,sel,f)=>arr.map(v=>'<option value="'+v+'"'+(v===sel?' selected':'')+'>'+f(v)+'</option>').join('');
+  $('hzb').innerHTML=(cards||'<p>مفيش خطط لسه. اعمل أول خطة من تحت.</p>')+
+   '<h4 style="margin:14px 0 6px;color:var(--green)">＋ خطة حفظ جديدة</h4>'+
+   '<div class="row"><span>أحفظ القرآن في</span><select id="hzy" class="fs">'+op([1,2,3,4,5,6,7,10],5,v=>v===1?'سنة':v===2?'سنتين':ar(v)+' سنين')+'</select></div>'+
+   '<div class="row"><span>أو ورد يومي ثابت</span><select id="hzl" class="fs"><option value="0">— حسب المدة —</option>'+op([3,5,8,10,15,20,30],0,v=>ar(v)+' سطر في اليوم')+'</select></div>'+
+   '<div class="row"><span>أيام الحفظ في الأسبوع</span><select id="hzd" class="fs">'+op([5,6,7],6,v=>ar(v)+' أيام')+'</select></div>'+
+   '<div class="row"><span>أبدأ من</span><select id="hzo" class="fs"><option value="fwd">أول المصحف (الفاتحة)</option><option value="amma">جزء عمّ (من النبأ) ثم للخلف</option></select></div>'+
+   '<div class="row"><span>حجم المراجعة</span><select id="hzr" class="fs">'+op([3,5,7],5,v=>'×'+ar(v)+' من الجديد')+'</select></div>'+
+   '<div class="ks" id="hzs" style="margin:6px 0"></div><div class="chips"><button class="btn" id="hzgo">ابدأ الخطة</button></div>'+
+   '<p style="border:0;font-size:15px;opacity:.85">الدرس بيفضل زي ما هو لحد ما تدوس «حفظت»، والمراجعة لحد ما تدوس «راجعت». لو غبت يوم مفيش حاجة بتتراكم، والتاريخ المتوقع للختم بيتحسب تاني.</p>';
+  ['hzy','hzd','hzo','hzr','hzl'].forEach(k=>$(k).onchange=hzSummary);hzSummary();$('hzgo').onclick=hzCreate;
+}
+function hzVals(){const dpw=+$('hzd').value,lines=+$('hzl').value,yrs=+$('hzy').value;const N=lines?Math.ceil(9060/lines):Math.max(1,Math.round(yrs*52*dpw));return {N,dpw,order:$('hzo').value,ratio:+$('hzr').value,lines,yrs};}
+function yrsText(N,dpw){const y=Math.round(N/dpw/52*10)/10;if(y<1.5)return ar(Math.max(1,Math.round(y*12)))+' شهر';if(y===2)return 'سنتين';if(y>=3&&y<=10)return ar(y)+' سنين';return ar(y)+' سنة';}
+function hzSummary(){const v=hzVals(),ln=9060/v.N;$('hzs').textContent='الدرس ≈ '+ar(Math.round(ln*10)/10)+' سطر · '+ar(Math.round(ln*v.dpw/15*10)/10)+' وجه في الأسبوع · مراجعة ≈ '+ar(Math.round(ln*v.ratio))+' سطر يوميًا · المدة ≈ '+yrsText(v.N,v.dpw);}
+function hzCreate(){
+  const v=hzVals();
+  HZ.push({id:Date.now(),name:v.lines?'حفظ — '+ar(v.lines)+' سطر يوميًا':'حفظ القرآن في '+yrsText(v.N,v.dpw),N:v.N,dpw:v.dpw,order:v.order,ratio:v.ratio,L:0,rp:0,start:todayS(),lastN:'',lastR:''});
+  saveHz();renderHz();toast('بدأت الخطة ✓');
+}
+function hzDel(id){if(!confirm('حذف الخطة؟'))return;HZ=HZ.filter(p=>p.id!==id);saveHz();renderHz();}
+function hzDone(id){const p=hzGet(id);if(!p)return;if(p.lastN===todayS()){toast('خلّصت حفظ النهارده ✓');return;}const i=hzInfo(p);if(!i.nw)return;p.L=i.done+1;p.lastN=todayS();saveHz();renderHz();toast('بارك الله فيك ✓');}
+function hzRev(id){
+  const p=hzGet(id);if(!p)return;if(p.lastR===todayS()){toast('راجعت النهارده ✓');return;}
+  const i=hzInfo(p);if(i.far){p.rp=(i.far[1]>=i.s0)?0:i.L[i.far[1]-1].u;}
+  p.lastR=todayS();saveHz();renderHz();toast('تقبل الله ✓');
+}
+function hzEdit(id){
+  const p=hzGet(id);if(!p)return;
+  const v=prompt('كام وجه حافظ لحد دلوقتي من الخطة؟ (٠ إلى ٦٠٤)',Math.round(hzInfo(p).end?hzInfo(p).L[hzInfo(p).end-1].u:0));if(v===null)return;
+  const u=Math.min(604,Math.max(0,parseFloat(v)||0)),i=hzInfo(p),c=cntU(i.L,u);let k=0;while(k+1<i.B.length&&i.B[k+1]<=c)k++;
+  p.L=k;p.rp=0;saveHz();renderHz();
+}
+async function hzGo(g){
+  const [s,n]=gToSN(g);closeAll();
+  try{const r=await fetch(API+'ayah/'+s+':'+n),d=(await r.json()).data;await go(d.hizbQuarter);const mp=hlAyah(g);if(mp)mp.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});setTimeout(()=>{if(!playing&&selI<0)clearHl();},4000);}catch(e){toast('تعذّر فتح الآية');}
+}
+function hzOpen(id,kind){const p=hzGet(id);if(!p)return;const r=hzRange(p,kind);if(r)hzGo(hzAy(p.order)[r[0]].g);}
+function hzListen(id,kind){
+  const p=hzGet(id);if(!p)return;const r=hzRange(p,kind);if(!r)return;
+  const L=hzAy(p.order),list=[];for(let k=r[0];k<r[1]&&list.length<500;k++)list.push(gToSN(L[k].g));
+  const nw=kind==='n',c={rec:(ST.hf&&ST.hf.rec)||$('rec').value,rr:nw?3:1,ra:nw?3:1,p:nw?1:0};
+  closeAll();stopAudio();HF={on:true,list,k:0,ra:0,rr:0,cfg:c};playing=true;$('play').innerHTML='<i>⏸</i>إيقاف';hfPlay();
+}
+$('hzc').onclick=closeAll;
+
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(measureBars);
 measureBars();
 go(rub);
