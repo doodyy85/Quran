@@ -28,11 +28,11 @@ header{position:fixed;top:0;left:0;right:0;z-index:6;background:linear-gradient(
 .sel{display:flex;gap:6px;margin-top:6px}
 .sel select{flex:1;min-width:0;font-size:15px;border:1px solid #ffffff44;background:#ffffff14;color:#fff;border-radius:10px;padding:6px 4px}
 .sel select option{color:#000}
-footer{position:fixed;bottom:calc(10px + var(--remh,0px) + env(safe-area-inset-bottom,0px));left:10px;right:10px;z-index:6;background:color-mix(in srgb,var(--bar) 92%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid #ffffff2a;border-radius:22px;padding:7px;display:flex;gap:6px;justify-content:space-between;box-shadow:0 6px 20px #0006;transition:transform .28s}
+footer{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:10px;right:10px;z-index:6;background:color-mix(in srgb,var(--bar) 92%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid #ffffff2a;border-radius:22px;padding:7px;display:flex;gap:6px;justify-content:space-between;box-shadow:0 6px 20px #0006;transition:transform .28s}
 footer button{flex:1;font-size:15px;color:#fff;background:none;border:0;border-radius:16px;padding:9px 4px;line-height:1.25}
 footer button i{display:block;font-style:normal;font-size:19px}
 footer .play{flex:1.5;background:var(--gold);color:#1b1a17;font-weight:700}
-body.hide header{transform:translateY(-120%)}body.hide footer,body.sel footer{transform:translateY(calc(160% + var(--remh,0px) + 50px))}body.hide #rem{transform:translateY(400%);pointer-events:none}#rem{transition:transform .25s}#rem,#toast{z-index:21}
+body.hide header{transform:translateY(-120%)}body.hide footer,body.sel footer{transform:translateY(160%)}body:not(.hide) #rem{display:none!important}#rem,#toast{z-index:21}
 #mushaf{height:100vh;height:100dvh;display:flex;direction:rtl;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x pan-y}
 #mushaf::-webkit-scrollbar{display:none}
 body.zoom #mushaf{overflow-x:hidden;scroll-snap-type:none}
@@ -148,7 +148,7 @@ html[data-inv="1"] .hl2{mix-blend-mode:screen}
 <div id="act" class="sheet"><div class="sh"><span id="acT"></span><button id="acx">إغلاق</button></div><div id="acB"></div></div>
 <div id="bmsheet" class="sheet"><div class="sh"><span>العلامات</span><button id="bmc">إغلاق</button></div><div id="bmbody"></div></div>
 <div id="kh" class="sheet"><div class="sh"><span>الختمات</span><button id="khc">إغلاق</button></div><div id="khb"></div></div>
-<div id="tl" class="sheet"><div class="sh"><span id="tlT">التسميع بالصوت</span><button id="tlc">إغلاق</button></div><div id="tlb"></div></div><div id="hz" class="sheet"><div class="sh"><span>خطط الحفظ</span><button id="hzc">إغلاق</button></div><div id="hzb"></div></div>
+<div id="tldbg" style="display:none;position:fixed;left:6px;right:6px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:30;background:rgba(0,0,0,.78);color:#9fe8a8;font:10px/1.35 monospace;direction:ltr;text-align:left;padding:5px 7px;border-radius:8px;pointer-events:none;white-space:pre-wrap;max-height:34vh;overflow:hidden"></div><div id="tl" class="sheet"><div class="sh"><span id="tlT">التسميع بالصوت</span><button id="tlc">إغلاق</button></div><div id="tlb"></div></div><div id="hz" class="sheet"><div class="sh"><span>خطط الحفظ</span><button id="hzc">إغلاق</button></div><div id="hzb"></div></div>
 <div id="hf" class="sheet st"><div class="sh"><span>التحفيظ</span><button id="hfc">إغلاق</button></div><div id="hfb"></div></div>
 <audio id="aud" preload="auto"></audio><audio id="aud2" preload="auto"></audio><audio id="aud3" preload="none"></audio>
 <div id="lsn"><span id="lsnT"></span><span id="lsnB"></span><button onclick="clearLesson()" aria-label="إخفاء">✕</button></div><div id="rem"></div>
@@ -201,7 +201,7 @@ function banSVG(c,paper){
   return 'data:image/svg+xml,'+encodeURIComponent(svg);
 }
 const S=JSON.parse(localStorage.getItem('rub3')||'{}');
-const ST={v:3,theme:S.theme||(S.dark?'night':'light'),frame:S.v>=3?(S.frame||'orn'):'orn',shade:S.shade!==false,veil:S.veil||.78,mode:S.mode||'stop',tfs:S.tfs||16,dl:S.dl||0,acc:S.v>=3?(S.acc||'blue'):((S.acc&&S.acc!=='auto')?S.acc:'blue'),hide:!!S.hide,numc:S.numc!==false,rem:S.rem!==false,hf:S.hf||{},tl:!!S.tl};
+const ST={v:3,theme:S.theme||(S.dark?'night':'light'),frame:S.v>=3?(S.frame||'orn'):'orn',shade:S.shade!==false,veil:S.veil||.78,mode:S.mode||'stop',tfs:S.tfs||16,dl:S.dl||0,acc:S.v>=3?(S.acc||'blue'):((S.acc&&S.acc!=='auto')?S.acc:'blue'),hide:!!S.hide,numc:S.numc!==false,rem:S.rem!==false,hf:S.hf||{},tl:!!S.tl,dbg:!!S.dbg};
 let rub=+new URLSearchParams(location.search).get('r')||S.rub||1, ayahs=[], TAF=[], cur=-1, playing=false, first=true, zoomed=false, LASTQ=null;
 $('rec').value=S.rec||'Alafasy_128kbps';
 var TLHIDE=false;const save=()=>localStorage.setItem('rub3',JSON.stringify({rub,rec:$('rec').value,...ST,hide:ST.hide&&!TLHIDE}));
@@ -260,14 +260,22 @@ function ayahAt(p,x,y){
   return 0;
 }
 function clearHl(){document.querySelectorAll('.hl').forEach(e=>e.remove());}
+function bestPageFor(g){
+  // الصفحة اللي الآية بتبدأ فيها: من بيانات الـAPI (page)، وإلا من صفحة علامة نهاية الآية
+  const x=(typeof ayahs!=='undefined'&&ayahs)?ayahs.find(a=>a.number===g):null;
+  if(x&&x.page)return +x.page;
+  if(!MK)return 0;
+  for(let p=1;p<=604;p++){const e=g-CUM[p];if(e>=1&&e<=MK[p].length)return p;}
+  return 0;
+}
 function hlAyah(g){
-  clearHl();let firstMp=null;
+  clearHl();let firstMp=null,bestMp=null;const bp=bestPageFor(g);
   document.querySelectorAll('.mp[data-p]').forEach(mp=>{
     const R=ayRects(+mp.dataset.p,g);if(!R)return;
     mp.querySelector('.in').insertAdjacentHTML('beforeend',R.map(r=>box(r[0],r[1],r[2],r[3],'hl')).join(''));
-    if(!firstMp)firstMp=mp;
+    if(!firstMp)firstMp=mp;if(+mp.dataset.p===bp)bestMp=mp;
   });
-  return firstMp;
+  return bestMp||firstMp;
 }
 // ---------- تحميل الربع ----------
 const msg=t=>'<div class="mp"><div id="msg">'+t+'</div></div>';
@@ -474,7 +482,7 @@ function buildSettings(){
    '<div class="row"><span>القوة</span><input type="range" id="vs" min="45" max="95" value="'+Math.round(ST.veil*100)+'"></div>'+
    '<h4>الاستماع</h4><div class="chips">'+md+'</div>'+
    '<h4>التفسير</h4><div class="row"><span>حجم الخط</span><input type="range" id="tfs" min="13" max="26" value="'+ST.tfs+'"></div>'+
-   '<h4>التسميع بالصوت (تجريبي)</h4><div class="row"><span>إظهار زر 🎙 في الشريط</span><button class="tg'+(ST.tl?' on':'')+'" id="tgt" aria-label="التسميع بالصوت"></button></div><p style="border:0;font-size:15px;opacity:.8">من غير الخيار ده التطبيق مش بيحمّل أي حاجة. مع الإخفاء شغّال: الآية بتظهر لما تقراها وتعدّي للي بعدها. من غير الإخفاء: قول آية والتطبيق يفتحها. بيكشف الكلمات الغلط أو الناقصة، مش التجويد. مبني على Tilawa (tilawa.dev) — كود MIT ونموذج CC BY 4.0. الصوت بيتعالج على جهازك ومش بيتبعت لأي حد.</p><div class="row"><span id="tlst">…</span><button class="btn o" id="tlgo">⬇ تحميل ملف التسميع</button></div><div class="bar"><i id="tlbar"></i></div><p id="tlerr" style="border:0;font-size:14px;opacity:.8;direction:ltr;text-align:left"></p>'+
+   '<h4>التسميع بالصوت (تجريبي)</h4><div class="row"><span>إظهار زر 🎙 في الشريط</span><button class="tg'+(ST.tl?' on':'')+'" id="tgt" aria-label="التسميع بالصوت"></button></div><p style="border:0;font-size:15px;opacity:.8">من غير الخيار ده التطبيق مش بيحمّل أي حاجة. مع الإخفاء شغّال: الآية بتظهر لما تقراها وتعدّي للي بعدها. من غير الإخفاء: قول آية والتطبيق يفتحها. بيكشف الكلمات الغلط أو الناقصة، مش التجويد. مبني على Tilawa (tilawa.dev) — كود MIT ونموذج CC BY 4.0. الصوت بيتعالج على جهازك ومش بيتبعت لأي حد.</p><div class="row"><span id="tlst">…</span><button class="btn o" id="tlgo">⬇ تحميل ملف التسميع</button></div><div class="bar"><i id="tlbar"></i></div><div class="row"><span>شاشة تشخيص التسميع (أحداث حيّة على الشاشة)</span><button class="tg'+(ST.dbg?' on':'')+'" id="tgd" aria-label="تشخيص"></button></div><div class="row"><span>نسخ آخر أحداث التسميع (للتشخيص)</span><button class="btn o" id="tlcp">📋 نسخ</button></div><p id="tlerr" style="border:0;font-size:14px;opacity:.8;direction:ltr;text-align:left"></p>'+
    '<h4>التذكيرات والتحديث</h4><div class="row"><span>تنبيه عند فتح التطبيق لو فيه ورد/حفظ/مراجعة ناقصة</span><button class="tg'+(ST.rem?' on':'')+'" id="tgr" aria-label="تذكير"></button></div><div class="row"><span>تذكير يومي في التقويم</span><span><input type="time" id="remt" value="21:00" class="fs" style="max-width:none"> <button class="btn o" id="remgo">📅 ضيف</button></span></div><div class="row"><span>إصدار التطبيق '+ar(APPV)+'</span><button class="btn o" id="updgo">🔄 تحديث الآن</button></div><p style="border:0;font-size:15px;opacity:.8">التنبيه وهو مقفول محتاج سيرفر؛ بدله التقويم بيرنّ في الوقت اللي تختاره.</p><h4>القراءة بدون إنترنت</h4><div id="dlinfo" class="row"><span>…</span></div><div class="bar"><i id="dlbar"></i></div><div class="chips"><button class="btn" id="dlgo">تحميل كل الصفحات والتفسير</button><button class="btn o" id="dlclr">مسح</button></div><p style="border:0;font-size:15px;opacity:.8">حوالي ١٠٠ ميجا. التلاوة والبحث بيحتاجوا إنترنت.</p>';
   document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{ST.theme=b.dataset.th;applyTheme();save();buildSettings();});
   document.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{ST.frame=b.dataset.fr;applyFrame();save();buildSettings();});
@@ -483,7 +491,7 @@ function buildSettings(){
   document.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{ST.mode=b.dataset.md;save();buildSettings();});
   $('tgh').onclick=()=>{TLHIDE=false;ST.hide=!ST.hide;rvClear();save();buildSettings();if(LASTQ)pages(LASTQ);};
   $('tgn').onclick=()=>{ST.numc=!ST.numc;save();buildSettings();if(LASTQ)pages(LASTQ);};
-  $('khopen').onclick=openKh;$('hzopen').onclick=openHz;$('tgt').onclick=()=>{ST.tl=!ST.tl;save();buildSettings();micVis();};$('tlgo').onclick=tlDownload;tlUI();$('tgr').onclick=()=>{ST.rem=!ST.rem;save();buildSettings();showRem(true);};$('remgo').onclick=remICS;$('updgo').onclick=forceUpdate;
+  $('khopen').onclick=openKh;$('hzopen').onclick=openHz;$('tgt').onclick=()=>{ST.tl=!ST.tl;save();buildSettings();micVis();};$('tlgo').onclick=tlDownload;$('tgd').onclick=()=>{ST.dbg=!ST.dbg;save();buildSettings();if(!ST.dbg)tlDbgClear();};$('tlcp').onclick=tlCopy;tlUI();$('tgr').onclick=()=>{ST.rem=!ST.rem;save();buildSettings();showRem(true);};$('remgo').onclick=remICS;$('updgo').onclick=forceUpdate;
   $('tgs').onclick=()=>{ST.shade=!ST.shade;save();buildSettings();if(LASTQ)pages(LASTQ);};
   $('vs').oninput=e=>{ST.veil=e.target.value/100;document.documentElement.style.setProperty('--veil',ST.veil);};
   $('vs').onchange=save;
@@ -892,7 +900,7 @@ function hzListen(id,kind){
 $('hzc').onclick=closeAll;
 
 // ---------- تذكيرات وتحديث ----------
-const APPV=8;
+const APPV=9;
 function pendingList(){
   const out=[],today=todayS();
   KH.forEach(k=>{if(k.ptr<240&&khDay(k)>=0&&khExp(k)>k.ptr)out.push('ورد «'+k.name+'»');});
@@ -947,8 +955,7 @@ go(rub).then(()=>showRem());checkUpdate();
       if(vis(rem))bot.push(rem);if(vis(toastE))bot.push(toastE);
       [rem,toastE].forEach(e=>{if(e&&!bot.includes(e)){e.style.removeProperty('bottom');e.style.removeProperty('top');}});
       bot.forEach(e=>{e.style.top='auto';e.style.bottom='calc('+acc+'px + env(safe-area-inset-bottom,0px))';acc+=e.getBoundingClientRect().height+6;});
-      const rh=vis(rem)?Math.ceil(rem.getBoundingClientRect().height)+6:0;
-      if(rh!==place.rh){place.rh=rh;document.documentElement.style.setProperty('--remh',rh+'px');measureBars();}
+
       // 2) شريط التشغيل وشريط الدرس: في الفراغ تحت الصفحة لو فيه، وإلا مكانهم الأصلي
       const els=[np,lsn].filter(vis);
       [np,lsn].forEach(e=>{if(e&&!els.includes(e)){e.style.removeProperty('top');e.style.removeProperty('bottom');}});
@@ -1037,6 +1044,19 @@ function tlReveal(g){if(!ST.hide||TL.err.has(g)||RV.has(g))return;RV.add(g);setA
 function tlLabel(c){c=String(c||'').toLowerCase();return /skip|passage/.test(c)?'اتخطّيت كلام قبل المكان ده':/miss|omit|drop/.test(c)?'كلمة ناقصة':/extra|add|insert/.test(c)?'كلمة زيادة':/sub|diff|wrong|replac/.test(c)?'قلت كلمة غير المكتوبة':'ملاحظة';}
 function tlWT(g,w){const x=ayahs.find(a=>a.number===g);if(!x||typeof w!=='number')return '';let t=x.text;if(x.numberInSurah===1&&x.sn!==1&&x.sn!==9)t=t.split(' ').slice(4).join(' ');const arr=t.trim().split(/\s+/);return arr[Math.max(0,w-tlBase())]||'';}
 function tlFmt(g){const x=ayahs.find(a=>a.number===g);return x?('سورة '+SN[x.sn-1]+' · آية '+ar(x.numberInSurah)):'';}
+function tlSafe(e){try{return JSON.stringify(e).slice(0,1200);}catch(_){return '{"type":"unserializable"}';}}
+function tlDbgClear(){const d=$('tldbg');if(d){d.style.display='none';d.textContent='';}TL.dbgL=[];}
+function tlDbg(str){
+  if(!ST.dbg)return;const d=$('tldbg');if(!d)return;
+  TL.dbgL=TL.dbgL||[];TL.dbgL.push(str.slice(0,140));if(TL.dbgL.length>8)TL.dbgL.shift();
+  d.textContent='['+TL.log.length+' أحداث · وضع '+TL.mode+' · كلمات '+(WD?'نعم':'لا')+']\n'+TL.dbgL.join('\n');d.style.display='block';
+}
+async function tlCopy(){
+  const info={app:APPV,mode:TL.mode,words:!!WD,hide:ST.hide,minw:TL.minw,nev:TL.nev,lg:TL.lg,lp:TL.lp,gTo:TL.gTo,notes:TL.notes};
+  const txt='TL-DEBUG '+JSON.stringify(info)+'\n'+TL.log.join('\n');
+  try{await navigator.clipboard.writeText(txt);toast('اتنسخت '+TL.log.length+' حدث — الصقها في الشات',3000);}
+  catch(e){closeAll();const t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;inset:20% 5% auto 5%;height:40%;z-index:60;width:90%';document.body.appendChild(t);t.focus();t.select();t.onblur=()=>t.remove();toast('انسخ النص من المربع',4000);}
+}
 function tlBase(){return(TL.minw>=1&&TL.nev>=2)?1:0;}
 function tlWordOn(g,pos){const k=g*1000+pos;if(BAD.has(k))return;RW.add(k);document.querySelectorAll('.cw[data-k="'+k+'"]').forEach(e=>e.classList.add('off'));}
 function tlHasCv(g){return !!document.querySelector('.cv[data-g="'+g+'"]');}
@@ -1051,7 +1071,7 @@ function tlAdvance(g,pos){
   if(!TL.lg||g>TL.lg||(g===TL.lg&&pos>TL.lp)){TL.lg=g;TL.lp=pos;}
 }
 function tlOnEvent(e){
-  try{TL.log.push(e);if(TL.log.length>40)TL.log.shift();}catch(_){}
+  {const st=tlSafe(e);TL.log.push(Math.round(performance.now()/100)/10+'s '+st);if(TL.log.length>400)TL.log.shift();tlDbg(st);}
   const wordMode=!!(WD&&TL.mode==='mem');
   if(e.type==='position'){
     const o=e.observed&&e.observed[0];if(!o||!o.surah)return;
@@ -1111,8 +1131,8 @@ function tlSummary(){
   const n=TL.notes.slice().sort((a,b)=>a.g-b.g);
   let h=n.length?'<p><b>الملاحظات ('+ar(n.length)+')</b> — دوس على الملاحظة تفتح الآية</p>'+n.map(x=>'<button class="rb" onclick="tlShow('+x.g+')"><b>'+tlFmt(x.g)+'</b><span>'+x.c+(x.t?' — عند «'+x.t+'»':'')+'</span></button>').join(''):'<p>✅ ما اتكشفتش ملاحظات.</p>';
   h+='<div class="chips" style="margin-top:10px"><button class="btn o" onclick="tlRevealAll()">أظهر كل الآيات</button><button class="btn" onclick="closeAll()">تمام</button></div>';
-  const ev=TL.log.slice(-12).map(e=>{try{return JSON.stringify(e).slice(0,220);}catch(_){return '?';}}).join('\n');
-  h+='<details style="margin-top:12px"><summary style="font-size:13px;opacity:.7">تفاصيل تقنية (للمطوّر)</summary><pre dir="ltr" style="font-size:10px;white-space:pre-wrap;text-align:left;opacity:.8">'+(ev||'لا أحداث')+'</pre></details>';
+  const ev=TL.log.slice(-12).map(x=>x.slice(0,220)).join('\n');
+  h+='<div class="chips" style="margin-top:12px"><button class="btn o" onclick="tlCopy()">📋 انسخ الأحداث (للتشخيص)</button></div><details style="margin-top:8px"><summary style="font-size:13px;opacity:.7">تفاصيل تقنية</summary><pre dir="ltr" style="font-size:10px;white-space:pre-wrap;text-align:left;opacity:.8">'+(ev||'لا أحداث')+'</pre></details>';
   $('tlb').innerHTML=h;openS('tl');
 }
 function tlShow(g){closeAll();for(const k of [...BAD])if(Math.floor(k/1000)===g)BAD.delete(k);document.querySelectorAll('.cw[data-g="'+g+'"]').forEach(e=>e.classList.remove('bad'));RV.add(g);setAyahCovers(g,true);const mp=hlAyah(g);if(mp)mp.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});setTimeout(()=>{if(!playing)clearHl();},3000);}
