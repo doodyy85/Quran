@@ -32,7 +32,7 @@ footer{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:1
 footer button{flex:1;font-size:15px;color:#fff;background:none;border:0;border-radius:16px;padding:9px 4px;line-height:1.25}
 footer button i{display:block;font-style:normal;font-size:19px}
 footer .play{flex:1.5;background:var(--gold);color:#1b1a17;font-weight:700}
-body.hide header{transform:translateY(-120%)}body.hide footer,body.sel footer{transform:translateY(160%)}
+body.hide header{transform:translateY(-120%)}body.hide footer,body.sel footer,body.rm footer{transform:translateY(160%)}#rem,#toast{z-index:21}
 #mushaf{height:100vh;height:100dvh;display:flex;direction:rtl;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x pan-y}
 #mushaf::-webkit-scrollbar{display:none}
 body.zoom #mushaf{overflow-x:hidden;scroll-snap-type:none}
@@ -471,7 +471,7 @@ function buildSettings(){
    '<div class="row"><span>القوة</span><input type="range" id="vs" min="45" max="95" value="'+Math.round(ST.veil*100)+'"></div>'+
    '<h4>الاستماع</h4><div class="chips">'+md+'</div>'+
    '<h4>التفسير</h4><div class="row"><span>حجم الخط</span><input type="range" id="tfs" min="13" max="26" value="'+ST.tfs+'"></div>'+
-   '<h4>التسميع بالصوت (تجريبي)</h4><div class="row"><span>إظهار زر 🎙 (بيحمّل نموذج ٢٥–٦٨ ميجا أول مرة بس)</span><button class="tg'+(ST.tl?' on':'')+'" id="tgt" aria-label="التسميع بالصوت"></button></div><p style="border:0;font-size:15px;opacity:.8">من غير الخيار ده التطبيق مش بيحمّل أي حاجة زيادة. مع الإخفاء شغّال: الآية بتظهر لما تقراها وتعدّي للي بعدها. من غير الإخفاء: قول آية والتطبيق يفتحها. بيكشف الكلمات الغلط أو الناقصة، مش التجويد. مبني على Tilawa (tilawa.dev) — كود MIT ونموذج CC BY 4.0. الصوت بيتعالج على جهازك ومش بيتبعت لأي حد.</p>'+
+   '<h4>التسميع بالصوت (تجريبي)</h4><div class="row"><span>إظهار زر 🎙 في الشريط</span><button class="tg'+(ST.tl?' on':'')+'" id="tgt" aria-label="التسميع بالصوت"></button></div><p style="border:0;font-size:15px;opacity:.8">من غير الخيار ده التطبيق مش بيحمّل أي حاجة. مع الإخفاء شغّال: الآية بتظهر لما تقراها وتعدّي للي بعدها. من غير الإخفاء: قول آية والتطبيق يفتحها. بيكشف الكلمات الغلط أو الناقصة، مش التجويد. مبني على Tilawa (tilawa.dev) — كود MIT ونموذج CC BY 4.0. الصوت بيتعالج على جهازك ومش بيتبعت لأي حد.</p><div class="row"><span id="tlst">…</span><button class="btn o" id="tlgo">⬇ تحميل ملف التسميع</button></div><div class="bar"><i id="tlbar"></i></div><p id="tlerr" style="border:0;font-size:14px;opacity:.8;direction:ltr;text-align:left"></p>'+
    '<h4>التذكيرات والتحديث</h4><div class="row"><span>تنبيه عند فتح التطبيق لو فيه ورد/حفظ/مراجعة ناقصة</span><button class="tg'+(ST.rem?' on':'')+'" id="tgr" aria-label="تذكير"></button></div><div class="row"><span>تذكير يومي في التقويم</span><span><input type="time" id="remt" value="21:00" class="fs" style="max-width:none"> <button class="btn o" id="remgo">📅 ضيف</button></span></div><div class="row"><span>إصدار التطبيق '+ar(APPV)+'</span><button class="btn o" id="updgo">🔄 تحديث الآن</button></div><p style="border:0;font-size:15px;opacity:.8">التنبيه وهو مقفول محتاج سيرفر؛ بدله التقويم بيرنّ في الوقت اللي تختاره.</p><h4>القراءة بدون إنترنت</h4><div id="dlinfo" class="row"><span>…</span></div><div class="bar"><i id="dlbar"></i></div><div class="chips"><button class="btn" id="dlgo">تحميل كل الصفحات والتفسير</button><button class="btn o" id="dlclr">مسح</button></div><p style="border:0;font-size:15px;opacity:.8">حوالي ١٠٠ ميجا. التلاوة والبحث بيحتاجوا إنترنت.</p>';
   document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{ST.theme=b.dataset.th;applyTheme();save();buildSettings();});
   document.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{ST.frame=b.dataset.fr;applyFrame();save();buildSettings();});
@@ -480,7 +480,7 @@ function buildSettings(){
   document.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{ST.mode=b.dataset.md;save();buildSettings();});
   $('tgh').onclick=()=>{ST.hide=!ST.hide;RV.clear();save();buildSettings();if(LASTQ)pages(LASTQ);};
   $('tgn').onclick=()=>{ST.numc=!ST.numc;save();buildSettings();if(LASTQ)pages(LASTQ);};
-  $('khopen').onclick=openKh;$('hzopen').onclick=openHz;$('tgt').onclick=()=>{ST.tl=!ST.tl;save();buildSettings();micVis();};$('tgr').onclick=()=>{ST.rem=!ST.rem;save();buildSettings();showRem(true);};$('remgo').onclick=remICS;$('updgo').onclick=forceUpdate;
+  $('khopen').onclick=openKh;$('hzopen').onclick=openHz;$('tgt').onclick=()=>{ST.tl=!ST.tl;save();buildSettings();micVis();};$('tlgo').onclick=tlDownload;tlUI();$('tgr').onclick=()=>{ST.rem=!ST.rem;save();buildSettings();showRem(true);};$('remgo').onclick=remICS;$('updgo').onclick=forceUpdate;
   $('tgs').onclick=()=>{ST.shade=!ST.shade;save();buildSettings();if(LASTQ)pages(LASTQ);};
   $('vs').oninput=e=>{ST.veil=e.target.value/100;document.documentElement.style.setProperty('--veil',ST.veil);};
   $('vs').onchange=save;
@@ -877,7 +877,7 @@ function hzListen(id,kind){
 $('hzc').onclick=closeAll;
 
 // ---------- تذكيرات وتحديث ----------
-const APPV=3;
+const APPV=4;
 function pendingList(){
   const out=[],today=todayS();
   KH.forEach(k=>{if(k.ptr<240&&khDay(k)>=0&&khExp(k)>k.ptr)out.push('ورد «'+k.name+'»');});
@@ -918,64 +918,101 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(measureBars);
 measureBars();
 go(rub).then(()=>showRem());checkUpdate();
 
-/* ===== تنبيهات في الفراغ فوق/تحت الصفحة (مش على كلام المصحف) ===== */
+/* ===== مكان التنبيهات: التنبيه والتذكير تحت خالص، وباقي الأشرطة في الفراغ لو فيه ===== */
 (function(){
-  const ORDER=[['rem','t'],['toast','t'],['np','b'],['lsn','b']];
   let busy=false,mo=null,raf=0;
   function vis(e){return e&&getComputedStyle(e).display!=='none'&&!(e.id==='toast'&&!e.classList.contains('on'));}
-  function curPage(){
-    let best=null,bd=1e9;
-    document.querySelectorAll('#mushaf .mp').forEach(m=>{const r=m.getBoundingClientRect(),d=Math.abs(r.left);if(d<bd){bd=d;best=m;}});
-    return best;
-  }
+  function curPage(){let best=null,bd=1e9;document.querySelectorAll('#mushaf .mp').forEach(m=>{const d=Math.abs(m.getBoundingClientRect().left);if(d<bd){bd=d;best=m;}});return best;}
   function place(){
     raf=0;if(busy)return;busy=true;
     try{
-      const els=ORDER.map(o=>[$(o[0]),o[1]]).filter(o=>vis(o[0]));
-      ORDER.forEach(o=>{const e=$(o[0]);if(e&&!vis(e)){e.style.removeProperty('top');e.style.removeProperty('bottom');}});
+      const rem=$('rem'),toastE=$('toast'),np=$('np'),lsn=$('lsn');
+      // 1) التذكير + التنبيه: تحت خالص (والشريط الأساسي يختفي وقت التذكير)
+      let acc=10;const bot=[];
+      if(vis(rem))bot.push(rem);if(vis(toastE))bot.push(toastE);
+      [rem,toastE].forEach(e=>{if(e&&!bot.includes(e)){e.style.removeProperty('bottom');e.style.removeProperty('top');}});
+      bot.forEach(e=>{e.style.top='auto';e.style.bottom='calc('+acc+'px + env(safe-area-inset-bottom,0px))';acc+=e.getBoundingClientRect().height+6;});
+      document.body.classList.toggle('rm',vis(rem));
+      // 2) شريط التشغيل وشريط الدرس: في الفراغ تحت الصفحة لو فيه، وإلا مكانهم الأصلي
+      const els=[np,lsn].filter(vis);
+      [np,lsn].forEach(e=>{if(e&&!els.includes(e)){e.style.removeProperty('top');e.style.removeProperty('bottom');}});
       if(!els.length)return;
-      const vh=window.innerHeight,hd=$('hd'),ft=$('ft');
-      const hdB=document.body.classList.contains('hide')?0:hd.getBoundingClientRect().bottom;
-      const ftT=(document.body.classList.contains('hide')||document.body.classList.contains('sel'))?vh:ft.getBoundingClientRect().top;
-      const mp=curPage(),fr=mp&&mp.querySelector('.fr');
-      if(!fr){return;}
-      const hb=mp.querySelector('.mph'),pn=mp.querySelector('.mpn');
-      const fr_r=fr.getBoundingClientRect();
-      const top0=hb?hb.getBoundingClientRect().top:fr_r.top;
-      const bot0=pn?pn.getBoundingClientRect().bottom:fr_r.bottom;
-      const gap={t:{s:hdB+4,e:top0-4},b:{s:bot0+4,e:ftT-4}};
-      gap.t.used=gap.t.s;gap.b.used=gap.b.s;
-      els.forEach(([e,pref])=>{
-        e.style.removeProperty('top');e.style.removeProperty('bottom');
-        const h=e.getBoundingClientRect().height+6,oth=pref==='t'?'b':'t';
-        const tryPut=k=>{const g=gap[k];if(g.e-g.used>=h){e.style.top=g.used+'px';e.style.bottom='auto';e.style.transform=e.id==='toast'||e.id==='np'?'translateX(-50%)':'none';g.used+=h;return true;}return false;};
-        tryPut(pref)||tryPut(oth);
-      });
-    }finally{
-      if(mo)mo.takeRecords();busy=false;
-    }
+      const vh=window.innerHeight,hd=$('hd'),ft=$('ft'),hid=document.body.classList.contains('hide');
+      const ftT=(hid||document.body.classList.contains('sel')||document.body.classList.contains('rm'))?vh:ft.getBoundingClientRect().top;
+      const mp=curPage(),fr=mp&&mp.querySelector('.fr');if(!fr)return;
+      const pn=mp.querySelector('.mpn'),r=fr.getBoundingClientRect();
+      let used=(pn?pn.getBoundingClientRect().bottom:r.bottom)+4;const end=ftT-4;
+      els.forEach(e=>{e.style.removeProperty('top');e.style.removeProperty('bottom');
+        const h=e.getBoundingClientRect().height+6;
+        if(end-used>=h){e.style.top=used+'px';e.style.bottom='auto';used+=h;}});
+    }finally{if(mo)mo.takeRecords();busy=false;}
   }
   function sched(){if(!raf)raf=requestAnimationFrame(place);}
   window.placeOverlays=sched;
-  const targets=['rem','toast','np','lsn'].map(i=>$(i)).filter(Boolean);
   mo=new MutationObserver(sched);
-  targets.forEach(t=>mo.observe(t,{attributes:true,attributeFilter:['class','style'],childList:true,characterData:true,subtree:true}));
+  ['rem','toast','np','lsn'].map(i=>$(i)).filter(Boolean).forEach(t=>mo.observe(t,{attributes:true,attributeFilter:['class','style'],childList:true,characterData:true,subtree:true}));
   addEventListener('resize',sched);
-  const m=$('mushaf');if(m){m.addEventListener('scroll',sched,{passive:true});}
-  document.addEventListener('transitionend',sched);
+  const m=$('mushaf');if(m)m.addEventListener('scroll',sched,{passive:true});
   new MutationObserver(sched).observe(document.body,{attributes:true,attributeFilter:['class']});
 })();
 
 /* ===== التسميع بالصوت (اختياري) — Tilawa v2: tilawa.dev ===== */
-const TL={core:null,t:null,s:null,mic:null,on:false,busy:false,last:0,err:new Set(),pend:'',log:[]};
+const TL={core:null,t:null,s:null,mic:null,on:false,busy:false,last:0,err:new Set(),pend:'',log:[],local:undefined,srcLocal:false,got:0,dl:false,lastErr:''};
+const TLB=new URL('tilawa/',location.href).href,TLEXP=46e6;
+const TL_CDN=['https://cdn.jsdelivr.net/npm/@tilawa/core@2/web/+esm','https://esm.sh/@tilawa/core@2/web'];
 function micVis(){const b=$('micb');if(b)b.style.display=ST.tl?'':'none';}
-const TL_SRC=['https://cdn.jsdelivr.net/npm/@tilawa/core@2/web/+esm','https://esm.sh/@tilawa/core@2/web'];
+function tlUI(){
+  const st=$('tlst'),bar=$('tlbar'),er=$('tlerr'),go=$('tlgo');
+  if(st){const ok=localStorage.getItem('rub3tl')==='1';
+    if(TL.dl){const pc=TL.got?Math.min(99,Math.round(TL.got/TLEXP*100)):0;st.textContent=TL.got?('بينزّل… '+pc+'% ('+(TL.got/1e6).toFixed(1)+' ميجا)'):'بينزّل… (ممكن ياخد دقيقة)';if(bar)bar.style.width=pc+'%';}
+    else{st.textContent=ok?'✓ الملف جاهز ومتخزّن على الجهاز':'الملف لسه ما اتحمّلش (حوالي ٤٦ ميجا)';if(bar)bar.style.width=ok?'100%':'0';}
+  }
+  if(go){go.disabled=TL.dl;go.textContent=localStorage.getItem('rub3tl')==='1'?'↻ إعادة التحميل':'⬇ تحميل ملف التسميع';}
+  if(er)er.textContent=TL.lastErr?('آخر خطأ: '+TL.lastErr):'';
+}
+function tlErr(stage,e){TL.lastErr=stage+' — '+((e&&(e.message||e.name))||e);console.error('tilawa',stage,e);tlUI();}
+async function tlLocal(){
+  if(TL.local!==undefined)return TL.local;
+  try{const r=await fetch(TLB+'tilawa-web.js',{method:'HEAD',cache:'no-cache'});TL.local=r.ok;}catch(e){TL.local=false;}
+  return TL.local;
+}
 async function tlLoad(){
   if(TL.t)return TL.t;
-  if(!TL.core){let er;for(const u of TL_SRC){try{TL.core=await import(u);break;}catch(e){er=e;console.warn('tilawa src',u,e);}}if(!TL.core)throw er||new Error('تعذّر تحميل المكتبة');}
-  toast('بنحمّل نموذج التسميع — مرة واحدة…');
-  TL.t=await TL.core.createTilawa();
+  if(!TL.core){
+    let er;
+    if(await tlLocal()){try{TL.core=await import(TLB+'tilawa-web.js');TL.srcLocal=true;}catch(e){er=e;tlErr('تحميل المكتبة المحلية',e);}}
+    if(!TL.core)for(const u of TL_CDN){try{TL.core=await import(u);break;}catch(e){er=e;console.warn('tilawa src',u,e);}}
+    if(!TL.core){const e=er||new Error('تعذّر تحميل المكتبة');throw e;}
+  }
+  const opt={tier:'lite'};
+  if(TL.srcLocal){opt.assetBase=TLB+'v2/';opt.wasmPaths=TLB+'ort/';}
+  TL.t=await TL.core.createTilawa(opt);
   return TL.t;
+}
+function tlTrack(on){
+  if(on){
+    if(window.__tlf)return;window.__tlf=window.fetch;
+    window.fetch=async function(i,o){
+      const r=await window.__tlf.call(this,i,o);
+      try{
+        const u=(typeof i==='string'?i:(i&&i.url))||'';
+        if(!r.body||!/\.onnx|ref-v\d|\.wasm|\/tilawa\/|tilawa\.dev/.test(u))return r;
+        const rd=r.body.getReader();
+        const st=new ReadableStream({async pull(c){const x=await rd.read();if(x.done){c.close();return;}TL.got+=x.value.byteLength;c.enqueue(x.value);},cancel(z){return rd.cancel(z);}});
+        return new Response(st,{status:r.status,statusText:r.statusText,headers:r.headers});
+      }catch(e){return r;}
+    };
+  }else if(window.__tlf){window.fetch=window.__tlf;window.__tlf=null;}
+}
+async function tlDownload(){
+  if(TL.dl)return;TL.dl=true;TL.got=0;TL.lastErr='';TL.t=TL.t||null;tlUI();
+  const iv=setInterval(tlUI,400);tlTrack(true);
+  try{
+    if(TL.t){try{TL.t.dispose&&TL.t.dispose();}catch(_){}TL.t=null;}
+    await tlLoad();
+    localStorage.setItem('rub3tl','1');toast('ملف التسميع جاهز ✓');
+  }catch(e){tlErr('تحميل الملف',e);toast('تعذّر تحميل الملف — شوف الإعدادات');}
+  finally{tlTrack(false);clearInterval(iv);TL.dl=false;tlUI();}
 }
 function tlG(s,n){const x=ayahs.find(a=>a.sn===s&&a.numberInSurah===n);return x?x.number:0;}
 function tlReveal(g){if(!ST.hide||TL.err.has(g)||RV.has(g))return;RV.add(g);document.querySelectorAll('.cv[data-g="'+g+'"]').forEach(e=>e.classList.add('off'));}
@@ -1000,15 +1037,16 @@ function tlOnEvent(e){
   }
 }
 async function tlStart(){
-  if(TL.busy)return;TL.busy=true;
+  if(TL.busy||TL.dl)return;
+  if(localStorage.getItem('rub3tl')!=='1'){toast('حمّل ملف التسميع من الإعدادات الأول');return;}
+  TL.busy=true;
   try{
-    if(!TL.t&&!localStorage.getItem('rub3tl')){if(!confirm('التسميع بالصوت هيحمّل نموذج (حوالي ٢٥–٦٨ ميجا) مرة واحدة. الصوت بيتعالج على جهازك. نكمّل؟'))return;localStorage.setItem('rub3tl','1');}
-    const t=await tlLoad();
+    if(!TL.t){toast('بنجهّز التسميع…');await tlLoad();toast('جاهز — دوس 🎙 تاني');return;}
     TL.err.clear();TL.last=0;TL.pend='';
-    TL.s=t.startFreeRecitation();TL.s.subscribe(tlOnEvent);
-    TL.mic=await t.listen(TL.s);TL.on=true;
+    TL.s=TL.t.startFreeRecitation();TL.s.subscribe(tlOnEvent);
+    TL.mic=await TL.t.listen(TL.s);TL.on=true;
     $('micb').style.background='var(--gold)';toast(ST.hide?'اقرأ — الآية بتظهر لما تعدّي للي بعدها':'قول آية…');
-  }catch(e){console.error(e);toast('تعذّر تشغيل الميكروفون أو النموذج');tlStop();}
+  }catch(e){tlErr('تشغيل الميكروفون',e);toast('تعذّر التشغيل — التفاصيل في الإعدادات');tlStop();}
   finally{TL.busy=false;}
 }
 async function tlStop(){
