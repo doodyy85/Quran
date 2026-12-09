@@ -32,7 +32,7 @@ footer{position:fixed;bottom:calc(10px + var(--remh,0px) + env(safe-area-inset-b
 footer button{flex:1;font-size:15px;color:#fff;background:none;border:0;border-radius:16px;padding:9px 4px;line-height:1.25}
 footer button i{display:block;font-style:normal;font-size:19px}
 footer .play{flex:1.5;background:var(--gold);color:#1b1a17;font-weight:700}
-body.hide header{transform:translateY(-120%)}body.hide footer,body.sel footer{transform:translateY(160%)}#rem,#toast{z-index:21}
+body.hide header{transform:translateY(-120%)}body.hide footer,body.sel footer{transform:translateY(calc(160% + var(--remh,0px) + 50px))}body.hide #rem{transform:translateY(400%);pointer-events:none}#rem{transition:transform .25s}#rem,#toast{z-index:21}
 #mushaf{height:100vh;height:100dvh;display:flex;direction:rtl;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x pan-y}
 #mushaf::-webkit-scrollbar{display:none}
 body.zoom #mushaf{overflow-x:hidden;scroll-snap-type:none}
@@ -892,7 +892,7 @@ function hzListen(id,kind){
 $('hzc').onclick=closeAll;
 
 // ---------- تذكيرات وتحديث ----------
-const APPV=7;
+const APPV=8;
 function pendingList(){
   const out=[],today=todayS();
   KH.forEach(k=>{if(k.ptr<240&&khDay(k)>=0&&khExp(k)>k.ptr)out.push('ورد «'+k.name+'»');});
@@ -1033,17 +1033,21 @@ async function tlDownload(){
 }
 function tlG(s,n){const x=ayahs.find(a=>a.sn===s&&a.numberInSurah===n);return x?x.number:0;}
 function tlNW(g){const x=ayahs.find(a=>a.number===g);if(!x)return 0;let t=x.text;if(x.numberInSurah===1&&x.sn!==1&&x.sn!==9)t=t.split(' ').slice(4).join(' ');return t.trim().split(/\s+/).length;}
-function tlReveal(g){if(!ST.hide||TL.err.has(g)||RV.has(g))return;RV.add(g);document.querySelectorAll('.cv[data-g="'+g+'"]').forEach(e=>e.classList.add('off'));}
-function tlLabel(c){c=String(c||'').toLowerCase();return /skip|passage/.test(c)?'آية/مقطع متخطّى':/miss|omit|drop/.test(c)?'كلمة ناقصة':/extra|add|insert/.test(c)?'كلمة زيادة':/sub|diff|wrong|replac/.test(c)?'كلمة مختلفة':'ملاحظة';}
+function tlReveal(g){if(!ST.hide||TL.err.has(g)||RV.has(g))return;RV.add(g);setAyahCovers(g,true);}
+function tlLabel(c){c=String(c||'').toLowerCase();return /skip|passage/.test(c)?'اتخطّيت كلام قبل المكان ده':/miss|omit|drop/.test(c)?'كلمة ناقصة':/extra|add|insert/.test(c)?'كلمة زيادة':/sub|diff|wrong|replac/.test(c)?'قلت كلمة غير المكتوبة':'ملاحظة';}
+function tlWT(g,w){const x=ayahs.find(a=>a.number===g);if(!x||typeof w!=='number')return '';let t=x.text;if(x.numberInSurah===1&&x.sn!==1&&x.sn!==9)t=t.split(' ').slice(4).join(' ');const arr=t.trim().split(/\s+/);return arr[Math.max(0,w-tlBase())]||'';}
 function tlFmt(g){const x=ayahs.find(a=>a.number===g);return x?('سورة '+SN[x.sn-1]+' · آية '+ar(x.numberInSurah)):'';}
 function tlBase(){return(TL.minw>=1&&TL.nev>=2)?1:0;}
 function tlWordOn(g,pos){const k=g*1000+pos;if(BAD.has(k))return;RW.add(k);document.querySelectorAll('.cw[data-k="'+k+'"]').forEach(e=>e.classList.add('off'));}
+function tlHasCv(g){return !!document.querySelector('.cv[data-g="'+g+'"]');}
 function tlAdvance(g,pos){
   const nw=x=>WN[x]||tlNW(x);
   if(!TL.lg){for(let q=0;q<=pos;q++)tlWordOn(g,q);}
   else if(g===TL.lg){for(let q=TL.lp+1;q<=pos;q++)tlWordOn(g,q);}
-  else if(g>TL.lg){for(let q=TL.lp+1;q<nw(TL.lg);q++)tlWordOn(TL.lg,q);for(let x=TL.lg+1;x<g;x++)for(let q=0;q<nw(x);q++)tlWordOn(x,q);for(let q=0;q<=pos;q++)tlWordOn(g,q);}
+  else if(g>TL.lg){for(let q=TL.lp+1;q<nw(TL.lg);q++)tlWordOn(TL.lg,q);for(let x=TL.lg+1;x<g;x++){for(let q=0;q<nw(x);q++)tlWordOn(x,q);}for(let q=0;q<=pos;q++)tlWordOn(g,q);
+    for(let x=TL.lg;x<g;x++)if(tlHasCv(x))tlReveal(x);}
   else tlWordOn(g,pos);
+  if(tlHasCv(g)&&pos>=nw(g)-1)tlReveal(g);
   if(!TL.lg||g>TL.lg||(g===TL.lg&&pos>TL.lp)){TL.lg=g;TL.lp=pos;}
 }
 function tlOnEvent(e){
@@ -1076,7 +1080,7 @@ function tlOnEvent(e){
     const l=e.location||{},g=tlG(l.surah,l.ayah);if(!g)return;
     const pos=typeof l.word==='number'?Math.max(0,l.word-tlBase()):-1,k=g*1000+pos;
     if(e.state==='confirmed'){
-      TL.err.add(g);TL.notes=TL.notes.filter(n=>!(n.g===g&&n.w===l.word));TL.notes.push({g:g,w:l.word,c:tlLabel(e.errorClass)});
+      TL.err.add(g);TL.notes=TL.notes.filter(n=>!(n.g===g&&n.w===l.word));TL.notes.push({g:g,w:l.word,c:tlLabel(e.errorClass),raw:String(e.errorClass||''),t:tlWT(g,l.word)});
       if(wordMode&&pos>=0){BAD.add(k);RW.delete(k);document.querySelectorAll('.cw[data-k="'+k+'"]').forEach(x=>{x.classList.remove('off');x.classList.add('bad');});}
       toast('⚠ ملاحظة في '+tlFmt(g)+' — هتلاقيها في الملخّص',4000);
     }else if(e.state==='resolved'){
@@ -1105,8 +1109,10 @@ function tlChooser(){
 function tlSummary(){
   $('tlT').textContent='ملخّص التسميع';
   const n=TL.notes.slice().sort((a,b)=>a.g-b.g);
-  let h=n.length?'<p><b>الملاحظات ('+ar(n.length)+')</b></p>'+n.map(x=>'<button class="rb" onclick="tlShow('+x.g+')"><b>'+tlFmt(x.g)+'</b><span>'+x.c+(typeof x.w==='number'?' · كلمة '+ar(x.w):'')+'</span></button>').join(''):'<p>✅ ما اتكشفتش ملاحظات.</p>';
+  let h=n.length?'<p><b>الملاحظات ('+ar(n.length)+')</b> — دوس على الملاحظة تفتح الآية</p>'+n.map(x=>'<button class="rb" onclick="tlShow('+x.g+')"><b>'+tlFmt(x.g)+'</b><span>'+x.c+(x.t?' — عند «'+x.t+'»':'')+'</span></button>').join(''):'<p>✅ ما اتكشفتش ملاحظات.</p>';
   h+='<div class="chips" style="margin-top:10px"><button class="btn o" onclick="tlRevealAll()">أظهر كل الآيات</button><button class="btn" onclick="closeAll()">تمام</button></div>';
+  const ev=TL.log.slice(-12).map(e=>{try{return JSON.stringify(e).slice(0,220);}catch(_){return '?';}}).join('\n');
+  h+='<details style="margin-top:12px"><summary style="font-size:13px;opacity:.7">تفاصيل تقنية (للمطوّر)</summary><pre dir="ltr" style="font-size:10px;white-space:pre-wrap;text-align:left;opacity:.8">'+(ev||'لا أحداث')+'</pre></details>';
   $('tlb').innerHTML=h;openS('tl');
 }
 function tlShow(g){closeAll();for(const k of [...BAD])if(Math.floor(k/1000)===g)BAD.delete(k);document.querySelectorAll('.cw[data-g="'+g+'"]').forEach(e=>e.classList.remove('bad'));RV.add(g);setAyahCovers(g,true);const mp=hlAyah(g);if(mp)mp.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});setTimeout(()=>{if(!playing)clearHl();},3000);}
