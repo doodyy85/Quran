@@ -1,0 +1,3 @@
+Tilawa (tilawa.dev) — https://github.com/yazinsai/tilawa
+Code: MIT. Model weights: CC BY 4.0 — credit "Tilawa (tilawa.dev)".
+Includes onnxruntime-web (MIT).
