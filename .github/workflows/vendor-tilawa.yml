@@ -1,1 +1,19 @@
-
+name: Vendor Tilawa
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: bash scripts/vendor-tilawa.sh tilawa
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add tilawa
+          git diff --cached --quiet || git commit -m "Self-host Tilawa"
+          git push
