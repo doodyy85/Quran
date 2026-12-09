@@ -89,20 +89,25 @@ def grid_cuts(ink, n):
     return cuts, pitch
 
 def run_cuts(ink, n):
-    """للصفحتين ١ و٢ (أسطرهم مش على شبكة منتظمة): نلاقي الأسطر من الفراغات الأفقية."""
+    """للصفحتين ١ و٢ (أسطرهم مش على شبكة منتظمة): نلاقي الأسطر من الفراغات الأفقية،
+    ولو طلع عدد أكتر من المطلوب بنلزق أصغر فراغات (زي الفراغات اللي جوه إطار اسم السورة)."""
     top, bot, prof = extents(ink)
-    k = 7
+    k = 5
     sm = np.convolve(prof, np.ones(k) / k, mode='same')
-    mask = sm > 0.04 * sm.max()
+    mask = sm > 0.03 * sm.max()
     runs = []; st = None
     for y, v in enumerate(mask):
         if v and st is None: st = y
         if (not v or y == len(mask) - 1) and st is not None:
-            runs.append((st, y)); st = None
-    runs = [r for r in runs if r[1] - r[0] > 8]
-    if len(runs) != n: return None
+            runs.append([st, y]); st = None
+    runs = [r for r in runs if r[1] - r[0] > 6]
+    if len(runs) < n: return None
+    while len(runs) > n:
+        gaps = [runs[i + 1][0] - runs[i][1] for i in range(len(runs) - 1)]
+        i = int(np.argmin(gaps))
+        runs[i] = [runs[i][0], runs[i + 1][1]]; del runs[i + 1]
     cuts = [top] + [(runs[i][1] + runs[i + 1][0]) // 2 for i in range(n - 1)] + [bot]
-    pitch = float(np.median([r[1] - r[0] for r in runs]))
+    pitch = float(np.median([r[1] - r[0] for r in runs[1:]] or [r[1] - r[0] for r in runs]))
     return cuts, pitch
 
 # ---------- تقسيم سطر لكلمات ----------
@@ -244,11 +249,13 @@ def main():
                 if kind != 'w': continue
                 words.append([g, pos, round(x0 * 1000 / iw), round(y0 * 1000 / ih),
                               max(1, round((x1 - x0) * 1000 / iw)), max(1, round((y1 - y0) * 1000 / ih))])
-        result[str(p)] = words
         mq = float(np.mean(qs)) if qs else 99
-        rep.append(f'{p}\tسطور={len(lines)} كلمات={len(words)} جودة={mq:.2f} إزاحة={off}')
-        if mq > -0.5: bad.append((mq, p))
-        if p in DEBUG_PAGES or mq > -0.5:
+        worst = max(qs) if qs else 99
+        weak = mq > -0.5 or worst > 0.2
+        result[str(p)] = [] if weak else words
+        rep.append(f'{p}\tسطور={len(lines)} كلمات={len(words)} جودة={mq:.2f} أسوأ-سطر={worst:.2f} إزاحة={off}' + ('  ← اتشالت (التسميع هنا بالآية)' if weak else ''))
+        if weak: bad.append((mq, p))
+        if p in DEBUG_PAGES or weak:
             im = rgb.copy(); d = ImageDraw.Draw(im)
             for w in words:
                 x, y, ww, hh = w[2] * iw / 1000, w[3] * ih / 1000, w[4] * iw / 1000, w[5] * ih / 1000
