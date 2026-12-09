@@ -148,7 +148,7 @@ html[data-inv="1"] .hl2{mix-blend-mode:screen}
 <div id="act" class="sheet"><div class="sh"><span id="acT"></span><button id="acx">إغلاق</button></div><div id="acB"></div></div>
 <div id="bmsheet" class="sheet"><div class="sh"><span>العلامات</span><button id="bmc">إغلاق</button></div><div id="bmbody"></div></div>
 <div id="kh" class="sheet"><div class="sh"><span>الختمات</span><button id="khc">إغلاق</button></div><div id="khb"></div></div>
-<div id="hz" class="sheet"><div class="sh"><span>خطط الحفظ</span><button id="hzc">إغلاق</button></div><div id="hzb"></div></div>
+<div id="tl" class="sheet"><div class="sh"><span id="tlT">التسميع بالصوت</span><button id="tlc">إغلاق</button></div><div id="tlb"></div></div><div id="hz" class="sheet"><div class="sh"><span>خطط الحفظ</span><button id="hzc">إغلاق</button></div><div id="hzb"></div></div>
 <div id="hf" class="sheet st"><div class="sh"><span>التحفيظ</span><button id="hfc">إغلاق</button></div><div id="hfb"></div></div>
 <audio id="aud" preload="auto"></audio><audio id="aud2" preload="auto"></audio><audio id="aud3" preload="none"></audio>
 <div id="lsn"><span id="lsnT"></span><span id="lsnB"></span><button onclick="clearLesson()" aria-label="إخفاء">✕</button></div><div id="rem"></div>
@@ -215,9 +215,9 @@ applyTheme();applyFrame();
 for(let j=1;j<=30;j++)$('juz').add(new Option('الجزء '+ar(j),j));
 for(let k=0;k<8;k++)$('rub').add(new Option(RUB_NAMES[k],k));
 function sync(){$('juz').value=Math.ceil(rub/8);$('rub').value=(rub-1)%8;}
-function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800);}
+function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms||1800);}
 let HF={on:false},curP=0,LSN=null;const RV=new Set();
-const sheets=['sheet','ssheet','set','srsheet','act','bmsheet','hf','kh','hz'];
+const sheets=['sheet','ssheet','set','srsheet','act','bmsheet','hf','kh','hz','tl'];
 const openS=id=>{sheets.forEach(s=>$(s).classList.remove('open'));$(id).classList.add('open');$('bk').classList.add('on');};
 function closeAll(){sheets.forEach(s=>$(s).classList.remove('open'));$('bk').classList.remove('on');stopTaf();if(!playing)clearHl();}
 $('bk').onclick=closeAll;
@@ -877,7 +877,7 @@ function hzListen(id,kind){
 $('hzc').onclick=closeAll;
 
 // ---------- تذكيرات وتحديث ----------
-const APPV=4;
+const APPV=5;
 function pendingList(){
   const out=[],today=todayS();
   KH.forEach(k=>{if(k.ptr<240&&khDay(k)>=0&&khExp(k)>k.ptr)out.push('ورد «'+k.name+'»');});
@@ -957,7 +957,7 @@ go(rub).then(()=>showRem());checkUpdate();
 })();
 
 /* ===== التسميع بالصوت (اختياري) — Tilawa v2: tilawa.dev ===== */
-const TL={core:null,t:null,s:null,mic:null,on:false,busy:false,last:0,err:new Set(),pend:'',log:[],local:undefined,srcLocal:false,got:0,dl:false,lastErr:''};
+const TL={core:null,t:null,s:null,mic:null,on:false,busy:false,last:0,err:new Set(),pend:'',log:[],mode:'free',notes:[],nev:0,minw:99,gTo:0,local:undefined,srcLocal:false,got:0,dl:false,lastErr:''};
 const TLB=new URL('tilawa/',location.href).href,TLEXP=46e6;
 const TL_CDN=['https://cdn.jsdelivr.net/npm/@tilawa/core@2/web/+esm','https://esm.sh/@tilawa/core@2/web'];
 function micVis(){const b=$('micb');if(b)b.style.display=ST.tl?'':'none';}
@@ -1015,46 +1015,99 @@ async function tlDownload(){
   finally{tlTrack(false);clearInterval(iv);TL.dl=false;tlUI();}
 }
 function tlG(s,n){const x=ayahs.find(a=>a.sn===s&&a.numberInSurah===n);return x?x.number:0;}
+function tlNW(g){const x=ayahs.find(a=>a.number===g);if(!x)return 0;let t=x.text;if(x.numberInSurah===1&&x.sn!==1&&x.sn!==9)t=t.split(' ').slice(4).join(' ');return t.trim().split(/\s+/).length;}
 function tlReveal(g){if(!ST.hide||TL.err.has(g)||RV.has(g))return;RV.add(g);document.querySelectorAll('.cv[data-g="'+g+'"]').forEach(e=>e.classList.add('off'));}
+function tlLabel(c){c=String(c||'').toLowerCase();return /skip|passage/.test(c)?'آية/مقطع متخطّى':/miss|omit|drop/.test(c)?'كلمة ناقصة':/extra|add|insert/.test(c)?'كلمة زيادة':/sub|diff|wrong|replac/.test(c)?'كلمة مختلفة':'ملاحظة';}
+function tlFmt(g){const x=ayahs.find(a=>a.number===g);return x?('سورة '+SN[x.sn-1]+' · آية '+ar(x.numberInSurah)):'';}
 function tlOnEvent(e){
   try{TL.log.push(e);if(TL.log.length>40)TL.log.shift();}catch(_){}
   if(e.type==='position'){
     const o=e.observed&&e.observed[0];if(!o||!o.surah)return;
     const g=tlG(o.surah,o.ayah);
     if(!g){
-      if(!ST.hide){const k=o.surah+':'+o.ayah;if(TL.pend===k){TL.pend='';tlStop();goAyah(o.surah,o.ayah);}else TL.pend=k;}
+      if(TL.mode==='free'){const k=o.surah+':'+o.ayah;if(TL.pend===k){TL.pend='';tlStop();goAyah(o.surah,o.ayah);}else TL.pend=k;}
       else if(!tlOnEvent.warned){tlOnEvent.warned=1;toast('الآية دي خارج الربع');setTimeout(()=>tlOnEvent.warned=0,4000);}
       return;
     }
     TL.pend='';
-    if(ST.hide){if(TL.last&&g>TL.last)for(let k=TL.last;k<g;k++)tlReveal(k);}
-    else{const mp=hlAyah(g);if(mp&&g!==TL.last)mp.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});}
+    if(TL.mode==='mem'){
+      if(typeof o.word==='number'){TL.nev++;TL.minw=Math.min(TL.minw,o.word);}
+      if(TL.last&&g>TL.last)for(let k=TL.last;k<g;k++)tlReveal(k);
+      // آخر كلمة في الآية الحالية → تظهر (بنعرف إن العدّ بيبدأ من 0 ولا 1 من أول كلمة اتقرت)
+      if(typeof o.word==='number'&&TL.nev>=3){const base=TL.minw===0?0:1,nw=tlNW(g);if(nw&&o.word>=nw-1+base)tlReveal(g);}
+      if(g===TL.gTo&&RV.has(g)){setTimeout(()=>{if(TL.on)tlStop(true);},600);}
+    }else{
+      const mp=hlAyah(g);if(mp&&g!==TL.last)mp.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});
+    }
     TL.last=g;
   }else if(e.type==='checker'){
-    const l=e.location||{},g=tlG(l.surah,l.ayah);
-    if(e.state==='confirmed'&&g){TL.err.add(g);toast('⚠ ملاحظة في آية '+ar(l.ayah)+' — راجعها');}
-    else if(e.state==='resolved'&&g){TL.err.delete(g);}
+    const l=e.location||{},g=tlG(l.surah,l.ayah);if(!g)return;
+    if(e.state==='confirmed'){TL.err.add(g);TL.notes=TL.notes.filter(n=>!(n.g===g&&n.w===l.word));TL.notes.push({g:g,w:l.word,c:tlLabel(e.errorClass)});toast('⚠ ملاحظة في '+tlFmt(g)+' — هتلاقيها في الملخّص',4000);}
+    else if(e.state==='resolved'){TL.notes=TL.notes.filter(n=>!(n.g===g&&n.w===l.word));if(!TL.notes.some(n=>n.g===g))TL.err.delete(g);}
   }
 }
-async function tlStart(){
+// ---------- شاشة اختيار المقطع + الملخّص ----------
+function tlChooser(){
+  const sns=[...new Set(ayahs.map(a=>a.sn))];
+  $('tlT').textContent='هتسمّع إيه؟';
+  $('tlb').innerHTML='<h4 style="margin:6px 0;color:var(--green)">🧠 تسميع (الآيات بتتخبّى وتظهر لما تقراها)</h4>'
+   +'<div class="row"><span>السورة</span><select id="tls" class="fs">'+sns.map(n=>'<option value="'+n+'">'+SN[n-1]+'</option>').join('')+'</select></div>'
+   +'<div class="row"><span>من آية</span><select id="tlf" class="fs"></select></div><div class="row"><span>إلى آية</span><select id="tle" class="fs"></select></div>'
+   +'<div class="chips" style="margin:8px 0"><button class="btn" id="tlmem">🎙 ابدأ التسميع</button></div>'
+   +'<h4 style="margin:14px 0 6px;color:var(--green)">🔎 قول آية والتطبيق يفتحها</h4><div class="chips"><button class="btn o" id="tlfree">🎙 ابدأ</button></div>'
+   +'<p style="border:0;font-size:14px;opacity:.8">الربع ممكن يكون فيه أكتر من سورة، فاختار السورة والنطاق اللي هتسمّعه.</p>';
+  const fill=()=>{const n=+$('tls').value,L=ayahs.filter(a=>a.sn===n).map(a=>a.numberInSurah);
+    const o=L.map(x=>'<option value="'+x+'">'+ar(x)+'</option>').join('');$('tlf').innerHTML=o;$('tle').innerHTML=o;$('tle').value=L[L.length-1];};
+  $('tls').onchange=fill;fill();
+  $('tlmem').onclick=()=>tlStart('mem',+$('tls').value,+$('tlf').value,+$('tle').value);
+  $('tlfree').onclick=()=>tlStart('free');
+  openS('tl');
+}
+function tlSummary(){
+  $('tlT').textContent='ملخّص التسميع';
+  const n=TL.notes.slice().sort((a,b)=>a.g-b.g);
+  let h=n.length?'<p><b>الملاحظات ('+ar(n.length)+')</b></p>'+n.map(x=>'<button class="rb" onclick="tlShow('+x.g+')"><b>'+tlFmt(x.g)+'</b><span>'+x.c+(typeof x.w==='number'?' · كلمة '+ar(x.w):'')+'</span></button>').join(''):'<p>✅ ما اتكشفتش ملاحظات.</p>';
+  h+='<div class="chips" style="margin-top:10px"><button class="btn o" onclick="tlRevealAll()">أظهر كل الآيات</button><button class="btn" onclick="closeAll()">تمام</button></div>';
+  $('tlb').innerHTML=h;openS('tl');
+}
+function tlShow(g){closeAll();RV.add(g);document.querySelectorAll('.cv[data-g="'+g+'"]').forEach(e=>e.classList.add('off'));const mp=hlAyah(g);if(mp)mp.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});setTimeout(()=>{if(!playing)clearHl();},3000);}
+function tlRevealAll(){ayahs.forEach(a=>{RV.add(a.number);});document.querySelectorAll('.cv').forEach(e=>e.classList.add('off'));closeAll();}
+function tlMark(g){const mp=hlAyah(g);if(mp)mp.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});setTimeout(()=>{if(!playing)clearHl();},1500);}
+async function tlStart(mode,sn,f,l){
   if(TL.busy||TL.dl)return;
-  if(localStorage.getItem('rub3tl')!=='1'){toast('حمّل ملف التسميع من الإعدادات الأول');return;}
   TL.busy=true;
   try{
-    if(!TL.t){toast('بنجهّز التسميع…');await tlLoad();toast('جاهز — دوس 🎙 تاني');return;}
-    TL.err.clear();TL.last=0;TL.pend='';
-    TL.s=TL.t.startFreeRecitation();TL.s.subscribe(tlOnEvent);
+    TL.mode=mode;TL.err.clear();TL.notes=[];TL.last=0;TL.pend='';TL.nev=0;TL.minw=99;TL.gTo=0;
+    if(mode==='mem'){
+      if(l<f){toast('النطاق غلط — البداية لازم قبل النهاية');return;}
+      const gf=tlG(sn,f),gt=tlG(sn,l);TL.gTo=gt;
+      ST.hide=true;save();RV.clear();
+      ayahs.forEach(a=>{if(a.number<gf||a.number>gt)RV.add(a.number);});
+      if(LASTQ)pages(LASTQ);
+      closeAll();setTimeout(()=>tlMark(gf),150);
+      TL.s=TL.t.startMemorization({surah:sn,fromAyah:f,toAyah:l});
+    }else{closeAll();TL.s=TL.t.startFreeRecitation();}
+    TL.s.subscribe(tlOnEvent);
     TL.mic=await TL.t.listen(TL.s);TL.on=true;
-    $('micb').style.background='var(--gold)';toast(ST.hide?'اقرأ — الآية بتظهر لما تعدّي للي بعدها':'قول آية…');
+    $('micb').style.background='var(--gold)';toast(mode==='mem'?'ابدأ اقرأ من '+tlFmt(tlG(sn,f)):'قول آية…',3000);
   }catch(e){tlErr('تشغيل الميكروفون',e);toast('تعذّر التشغيل — التفاصيل في الإعدادات');tlStop();}
   finally{TL.busy=false;}
 }
-async function tlStop(){
-  const m=TL.mic;TL.mic=null;TL.on=false;if($('micb'))$('micb').style.background='';
+async function tlStop(summary){
+  const m=TL.mic,was=TL.on;TL.mic=null;TL.on=false;if($('micb'))$('micb').style.background='';
   try{if(m)await m.stop();}catch(_){}
   TL.s=null;
+  if(summary&&was&&TL.mode==='mem')tlSummary();
 }
-$('micb').onclick=()=>{if(TL.on)tlStop();else tlStart();};
+$('tlc').onclick=closeAll;
+$('micb').onclick=async()=>{
+  if(TL.on){tlStop(true);return;}
+  if(TL.busy||TL.dl)return;
+  if(localStorage.getItem('rub3tl')!=='1'){toast('حمّل ملف التسميع من الإعدادات الأول');return;}
+  if(!TL.t){TL.busy=true;try{toast('بنجهّز التسميع…');await tlLoad();toast('جاهز — دوس 🎙 تاني');}catch(e){tlErr('تجهيز التسميع',e);toast('تعذّر التجهيز — التفاصيل في الإعدادات');}finally{TL.busy=false;}return;}
+  if(!LASTQ||!ayahs.length){toast('استنى الربع يتحمّل');return;}
+  tlChooser();
+};
 micVis();
 </script>
 </body>
