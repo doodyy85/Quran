@@ -202,7 +202,63 @@ def segment_line(ink, tokens, pitch, mk=None):
         start = i + 1
     return out, (float(np.mean(quals)) if quals else 0.0)
 
+def tight_y(ink, x0, x1, cut0, cut1, pitch):
+    """الحدود الرأسية للكلمة من الحبر الفعلي في أعمدتها (مش من حدود السطر كله)"""
+    ext = int(0.12 * pitch); H, Wd = ink.shape
+    ya = max(0, cut0 - ext); yb = min(H, cut1 + ext)
+    xa = max(0, int(x0)); xb = min(Wd, int(x1))
+    if xb <= xa or yb <= ya: return cut0, cut1
+    rp = ink[ya:yb, xa:xb].sum(axis=1)
+    if rp.sum() == 0: return cut0, cut1
+    lo = max(0, cut0 - ya); hi = min(len(rp), cut1 - ya)
+    base = lo + int(np.argmax(rp[lo:hi])) if hi > lo else int(np.argmax(rp))
+    g = max(2, int(0.09 * pitch))
+    top = base; gap = 0; y = base
+    while y > 0:
+        y -= 1
+        if rp[y] > 0: top = y; gap = 0
+        else:
+            gap += 1
+            if gap > g: break
+    bot = base; gap = 0; y = base
+    while y < len(rp) - 1:
+        y += 1
+        if rp[y] > 0: bot = y; gap = 0
+        else:
+            gap += 1
+            if gap > g: break
+    return max(0, ya + top - 2), min(H, ya + bot + 3)
+
+def line_metrics(band, boxes, tokens, pitch):
+    """مقاييس موضوعية لجودة تقسيم السطر (بتتكتب في words-lines.csv)"""
+    colfull = band.sum(axis=0); xs = np.where(colfull > 0)[0]
+    if len(xs) == 0 or boxes is None: return dict(bnd=0, cut_ink=0, min_gap=0, med_gap=0, low=0)
+    l, r = int(xs[0]), int(xs[-1])
+    rows = band[:, l:r + 1].sum(axis=1); base = int(np.argmax(rows)); half = max(2, int(0.12 * pitch))
+    col = band[max(0, base - half):base + half + 1].sum(axis=0)
+    runs = []; st = None
+    for x in range(l, r + 1):
+        if col[x] == 0:
+            if st is None: st = x
+        elif st is not None: runs.append((st, x - 1)); st = None
+    widths = [b - a + 1 for a, b in runs if a > l]
+    med = float(np.median(widths)) if widths else 0.0
+    bnd = 0; cut_ink = 0; gaps = []; low = 0
+    for i in range(len(boxes) - 1):
+        if tokens[i][0] == 'e' or tokens[i + 1][0] == 'e': continue
+        x = boxes[i][0]; bnd += 1
+        if col[max(0, x - 1):x + 2].sum() > 0: cut_ink += 1
+        gw = 0
+        for a, b in runs:
+            if a - 2 <= x <= b + 2: gw = b - a + 1; break
+        gaps.append(gw)
+        if med and gw < 0.6 * med: low += 1
+    return dict(bnd=bnd, cut_ink=cut_ink, min_gap=min(gaps) if gaps else 0, med_gap=med, low=low)
+
+ORDER = []
+CSV = []
 def page_tokens(j, p):
+    ORDER.clear()
     lines = {}
     for v in j.get('verses', []):
         for w in v.get('words', []):
@@ -211,13 +267,18 @@ def page_tokens(j, p):
             if ln is None or w.get('char_type_name') not in ('word', 'end'): continue
             kind = 'e' if w.get('char_type_name') == 'end' else 'w'
             lines.setdefault(ln, []).append((kind, w.get('text_uthmani') or '', v['id'], w['position'] - 1))
+            ORDER.append(ln)
     return lines
 
 def main():
     result = {}; rep = []; bad = []
+    CSV.append(['page', 'line', 'tokens', 'q', 'boundaries', 'cut_through_ink', 'min_gap_px', 'median_gap_px', 'suspicious_small_gaps'])
     for p in PAGES:
         j = get_page(p); lines = page_tokens(j, p)
+        anomaly = any(ORDER[i] > min(ORDER[i + 1:]) for i in range(len(ORDER) - 1)) if len(ORDER) > 1 else False
         if not lines: rep.append(f'{p}\tلا كلمات'); continue
+        seq_lines = [t[4] for ln0 in sorted(lines) for t in lines[ln0]] if False else None
+        flat = sorted([(t[5], t[4]) for ln0 in lines for t in lines[ln0]]) if False else None
         ink, rgb = load_page(p); ih, iw = ink.shape
         M = max(lines); ngrid = M if p <= 2 else 15
         gc = run_cuts(ink, ngrid) if p <= 2 else None
@@ -244,21 +305,24 @@ def main():
                 tot += q; res.append((ln, bi, toks, boxes, q))
             if best is None or tot < best[0]: best = (tot, off, res)
         tot, off, res = best
-        pad = int(0.04 * pitch); words = []; qs = []
+        words = []; qs = []
         for ln, bi, toks, boxes, q in res:
             qs.append(q)
             if boxes is None: continue
-            y0 = max(0, cuts[bi] - (pad if bi > 0 else 6)); y1 = min(ih, cuts[bi + 1] + (pad if bi < ngrid - 1 else 6))
+            met = line_metrics(ink[cuts[bi]:cuts[bi + 1]], boxes, toks, pitch)
+            CSV.append([p, ln, len(toks), round(q, 3), met['bnd'], met['cut_ink'], met['min_gap'], round(met['med_gap'], 1), met['low']])
             for (kind, _, g, pos), (x0, x1) in zip(toks, boxes):
                 if kind != 'w': continue
+                y0, y1 = tight_y(ink, x0, x1, cuts[bi], cuts[bi + 1], pitch)
                 words.append([g, pos, round(x0 * 1000 / iw), round(y0 * 1000 / ih),
                               max(1, round((x1 - x0) * 1000 / iw)), max(1, round((y1 - y0) * 1000 / ih))])
         mq = float(np.mean(qs)) if qs else 99
         worst = max(qs) if qs else 99
-        weak = mq > -0.5 or worst > 0.2 or p in BAD_PAGES
+        weak = anomaly or worst > 0.5 or p in BAD_PAGES
+        doubt = (not weak) and mq > -0.5
         result[str(p)] = [] if weak else words
-        rep.append(f'{p}\tسطور={len(lines)} كلمات={len(words)} جودة={mq:.2f} أسوأ-سطر={worst:.2f} إزاحة={off}' + ('  ← اتشالت (التسميع هنا بالآية)' if weak else ''))
-        if weak: bad.append((mq, p))
+        rep.append(f'{p}\tسطور={len(lines)} كلمات={len(words)} جودة={mq:.2f} أسوأ-سطر={worst:.2f} إزاحة={off}' + ('  ← اتشالت (التسميع هنا بالآية)' + (' [أرقام أسطر API غير منتظمة]' if anomaly else '') if weak else ('  ?؟ مشكوك فيها' if doubt else '')))
+        if weak or doubt: bad.append((mq, p))
         if p in DEBUG_PAGES or weak:
             im = rgb.copy(); d = ImageDraw.Draw(im)
             for w in words:
@@ -266,6 +330,9 @@ def main():
                 d.rectangle([x, y, x + ww, y + hh], outline=(220, 0, 0), width=3)
             im.thumbnail((900, 1500)); im.save(os.path.join(OUT, 'words-debug', f'page-{p:03d}.jpg'), quality=70)
         if p % 50 == 0: print('page', p, file=sys.stderr)
+    import csv
+    with open(os.path.join(OUT, 'words-lines.csv'), 'w', encoding='utf-8', newline='') as f:
+        csv.writer(f).writerows(CSV)
     with open(os.path.join(OUT, 'words.json'), 'w', encoding='utf-8') as f:
         json.dump(result, f, separators=(',', ':'))
     bad.sort(reverse=True)
