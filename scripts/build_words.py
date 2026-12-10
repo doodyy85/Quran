@@ -20,6 +20,10 @@ PAGES = range(int(os.environ.get('FROM', 1)), int(os.environ.get('TO', 604)) + 1
 os.makedirs(os.path.join(OUT, 'words-debug'), exist_ok=True)
 os.makedirs(os.path.join(OUT, 'words-cache'), exist_ok=True)
 MARKERS = json.load(open(os.path.join(ROOT, 'markers.json'), encoding='utf-8'))
+BAD_FILE = os.path.join(ROOT, 'bad_pages.txt')   # أرقام صفحات علّمتها بالعين من التطبيق (مفصولة بفواصل)
+BAD_PAGES = set()
+if os.path.exists(BAD_FILE):
+    BAD_PAGES = {int(x) for x in open(BAD_FILE, encoding='utf-8').read().replace('\n', ',').split(',') if x.strip().isdigit()}
 
 def letter_w(t):
     w = 0.0
@@ -251,7 +255,7 @@ def main():
                               max(1, round((x1 - x0) * 1000 / iw)), max(1, round((y1 - y0) * 1000 / ih))])
         mq = float(np.mean(qs)) if qs else 99
         worst = max(qs) if qs else 99
-        weak = mq > -0.5 or worst > 0.2
+        weak = mq > -0.5 or worst > 0.2 or p in BAD_PAGES
         result[str(p)] = [] if weak else words
         rep.append(f'{p}\tسطور={len(lines)} كلمات={len(words)} جودة={mq:.2f} أسوأ-سطر={worst:.2f} إزاحة={off}' + ('  ← اتشالت (التسميع هنا بالآية)' if weak else ''))
         if weak: bad.append((mq, p))
