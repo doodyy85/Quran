@@ -1,4 +1,4 @@
-const V='rub3-shell-v20',KEEP=[V,'rub3-img','rub3-data'];
+const V='rub3-shell-v22',KEEP=[V,'rub3-img','rub3-data'];
 const SHELL=['./','index.html','manifest.json','markers.json','icon-192.png','icon-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'}))).catch(()=>{})));self.skipWaiting();});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>!KEEP.includes(x)).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
