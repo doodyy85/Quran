@@ -9,6 +9,7 @@
 """
 import json, os, sys, time, unicodedata
 import numpy as np, requests
+from scipy import ndimage
 from PIL import Image, ImageDraw
 
 ROOT = os.environ.get('ROOT', '.')
@@ -124,21 +125,27 @@ def _core(ink, tokens, pitch):
     if n == 1: return [(l, r + 1)], 0.0
     rows = ink[:, l:r + 1].sum(axis=1)
     base = int(np.argmax(rows)); half = max(2, int(0.12 * pitch))
+    def gather(col, thr):
+        runs = []; st = None
+        for x in range(l, r + 1):
+            if col[x] <= thr:
+                if st is None: st = x
+            elif st is not None: runs.append((st, x - 1)); st = None
+        if st is not None: runs.append((st, r))
+        runs = [(a_, b_) for a_, b_ in runs if a_ > l and b_ < r]
+        C_ = []; G_ = []
+        for a_, b_ in runs:
+            full = (colfull[a_:b_ + 1] == 0).all()
+            C_.append(r - (a_ + b_) / 2.0); G_.append((b_ - a_ + 1) * (1.4 if full else 1.0))
+        order = np.argsort(C_)
+        return np.array(C_)[order], np.array(G_)[order]
     strip = ink[max(0, base - half):base + half + 1]
-    col = strip.sum(axis=0)
-    runs = []; st = None
-    for x in range(l, r + 1):
-        if col[x] == 0:
-            if st is None: st = x
-        elif st is not None: runs.append((st, x - 1)); st = None
-    if st is not None: runs.append((st, r))
-    runs = [(a, b) for a, b in runs if a > l and b < r]
-    C = []; G = []
-    for a, b in runs:
-        full = (colfull[a:b + 1] == 0).all()
-        C.append(r - (a + b) / 2.0); G.append((b - a + 1) * (1.4 if full else 1.0))
-    order = np.argsort(C); C = np.array(C)[order]; G = np.array(G)[order]
-    m = len(C)
+    tries = [(strip.sum(axis=0), 0), (strip.sum(axis=0), 2), (colfull, 0),
+             (strip.sum(axis=0), max(3, int(0.08 * strip.shape[0]))), (colfull, 2)]
+    for colx, thr in tries:
+        C, G = gather(colx, thr)
+        m = len(C)
+        if m >= n - 1: break
     mk = 0.62 * pitch; sp = 0.1 * pitch
     lw = np.array([letter_w(t) if k == 'w' else 0 for k, t in tokens]); nm = sum(1 for k, _ in tokens if k == 'e')
     u = max(1.0, (W - nm * mk - (n - 1) * sp) / max(1.0, lw.sum()))
@@ -201,6 +208,30 @@ def segment_line(ink, tokens, pitch, mk=None):
         if i < n: prev_right = out[i][0]
         start = i + 1
     return out, (float(np.mean(quals)) if quals else 0.0)
+
+def comp_boxes(ink, cuts, line_info):
+    """line_info: {band_index: (tokens, boxes)} ؛ بيرجّع {(band, token_idx): (x0,y0,x1,y1)}
+    كل مكوّن حبر متّصل بيتنسب لسطر (بمركزه الرأسي) ولكلمة (بمركزه الأفقي)، فمفيش حبر يفضل من غير غطا."""
+    lab, nl = ndimage.label(ink, structure=np.ones((3, 3), dtype=int))
+    if nl == 0: return {}
+    objs = ndimage.find_objects(lab)
+    cents = ndimage.center_of_mass(ink, lab, range(1, nl + 1))
+    out = {}
+    for ci, (sl, (cy, cx)) in enumerate(zip(objs, cents)):
+        bi = int(np.searchsorted(cuts, cy, side='right')) - 1
+        if bi not in line_info: continue
+        toks, boxes = line_info[bi]
+        owner = None; best = 1e9
+        for ti, ((kind, *_), (a, b)) in enumerate(zip(toks, boxes)):
+            d = 0 if a <= cx < b else min(abs(cx - a), abs(cx - b))
+            if d < best: best = d; owner = ti
+        if owner is None or toks[owner][0] == 'e': continue
+        y0, y1 = sl[0].start, sl[0].stop; x0, x1 = sl[1].start, sl[1].stop
+        k = (bi, owner)
+        if k in out:
+            o = out[k]; out[k] = (min(o[0], x0), min(o[1], y0), max(o[2], x1), max(o[3], y1))
+        else: out[k] = (x0, y0, x1, y1)
+    return out
 
 def tight_y(ink, x0, x1, cut0, cut1, pitch):
     """الحدود الرأسية للكلمة من الحبر الفعلي في أعمدتها (مش من حدود السطر كله)"""
@@ -306,22 +337,30 @@ def main():
             if best is None or tot < best[0]: best = (tot, off, res)
         tot, off, res = best
         words = []; qs = []
+        line_info = {bi: (toks, boxes) for ln, bi, toks, boxes, q in res if boxes is not None}
+        CB = comp_boxes(ink, cuts, line_info)
         for ln, bi, toks, boxes, q in res:
             qs.append(q)
             if boxes is None: continue
             met = line_metrics(ink[cuts[bi]:cuts[bi + 1]], boxes, toks, pitch)
             CSV.append([p, ln, len(toks), round(q, 3), met['bnd'], met['cut_ink'], met['min_gap'], round(met['med_gap'], 1), met['low']])
-            for (kind, _, g, pos), (x0, x1) in zip(toks, boxes):
+            for ti, ((kind, _, g, pos), (bx0, bx1)) in enumerate(zip(toks, boxes)):
                 if kind != 'w': continue
-                y0, y1 = tight_y(ink, x0, x1, cuts[bi], cuts[bi + 1], pitch)
+                cb = CB.get((bi, ti))
+                if cb:   # صندوق الكلمة = اتحاد كل الحبر اللي ينتمي لها (+ هامش بسيط)
+                    x0, y0, x1, y1 = cb[0] - 2, cb[1] - 2, cb[2] + 2, cb[3] + 2
+                else:    # مفيش حبر اتنسب لها: نرجع لحدود السطر
+                    x0, y0, x1, y1 = bx0, cuts[bi], bx1, cuts[bi + 1]
+                x0 = max(0, x0); y0 = max(0, y0); x1 = min(iw, x1); y1 = min(ih, y1)
                 words.append([g, pos, round(x0 * 1000 / iw), round(y0 * 1000 / ih),
                               max(1, round((x1 - x0) * 1000 / iw)), max(1, round((y1 - y0) * 1000 / ih))])
         mq = float(np.mean(qs)) if qs else 99
         worst = max(qs) if qs else 99
-        weak = anomaly or worst > 0.5 or p in BAD_PAGES
-        doubt = (not weak) and mq > -0.5
+        nfall = sum(1 for q in qs if q > 5)
+        weak = anomaly or p in BAD_PAGES
+        doubt = (not weak) and (nfall > 0 or worst > 0.5)
         result[str(p)] = [] if weak else words
-        rep.append(f'{p}\tسطور={len(lines)} كلمات={len(words)} جودة={mq:.2f} أسوأ-سطر={worst:.2f} إزاحة={off}' + ('  ← اتشالت (التسميع هنا بالآية)' + (' [أرقام أسطر API غير منتظمة]' if anomaly else '') if weak else ('  ?؟ مشكوك فيها' if doubt else '')))
+        rep.append(f'{p}\tسطور={len(lines)} كلمات={len(words)} جودة={mq:.2f} أسوأ-سطر={worst:.2f} إزاحة={off}' + ('  ← اتشالت (التسميع هنا بالآية)' + (' [أرقام أسطر API غير منتظمة]' if anomaly else '') if weak else (f'  ?؟ مشكوك فيها (سطور تقسيمها تقريبي: {nfall})' if doubt else '')))
         if weak or doubt: bad.append((mq, p))
         if p in DEBUG_PAGES or weak:
             im = rgb.copy(); d = ImageDraw.Draw(im)
