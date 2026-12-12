@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw
 
 ROOT = os.environ.get('ROOT', '.')
 OUT = os.environ.get('OUT', '.')
-API = ('https://api.quran.com/api/v4/verses/by_page/{p}?words=true&per_page=300&mushaf=2'
+API = ('https://api.quran.com/api/v4/verses/by_page/{p}?words=true&per_page=300&mushaf={m}'
        '&word_fields=line_number,page_number,position,char_type_name,text_uthmani')
 DEBUG_PAGES = {int(x) for x in os.environ.get('DEBUG_PAGES', '1,2,3,52,100,300,601,602,603,604').split(',') if x}
 PAGES = range(int(os.environ.get('FROM', 1)), int(os.environ.get('TO', 604)) + 1)
@@ -39,20 +39,24 @@ def letter_w(t):
         else: w += 1.0
     return max(w, 0.45)
 
-def get_page(p):
-    f = os.path.join(OUT, 'words-cache', f'{p}.json')
+MUSHAFS = [int(x) for x in os.environ.get('MUSHAFS', '2,1,19').split(',') if x.strip()]   # أولهم الأساسي؛ الباقي بدائل بتتجرّب بس للصفحات المشكوك فيها
+
+def get_page(p, m=2, strict=True):
+    f = os.path.join(OUT, 'words-cache', f'{p}.json' if m == 2 else f'{p}_m{m}.json')
     if os.path.exists(f):
         return json.load(open(f, encoding='utf-8'))
-    for k in range(6):
+    for k in range(6 if strict else 3):
         try:
-            r = requests.get(API.format(p=p), timeout=40)
+            r = requests.get(API.format(p=p, m=m), timeout=40)
             if r.status_code == 200:
                 j = r.json(); json.dump(j, open(f, 'w', encoding='utf-8'), ensure_ascii=False)
                 time.sleep(0.15); return j
+            if not strict and r.status_code in (400, 404): return None
         except Exception as e:
-            print('retry', p, e, file=sys.stderr)
+            print('retry', p, m, e, file=sys.stderr)
         time.sleep(1.5 * (k + 1))
-    raise SystemExit(f'تعذّر تحميل صفحة {p} من api.quran.com')
+    if strict: raise SystemExit(f'تعذّر تحميل صفحة {p} من api.quran.com')
+    return None
 
 def otsu(g):
     h, _ = np.histogram(g, bins=256, range=(0, 256)); h = h.astype(float)
@@ -319,93 +323,144 @@ def page_tokens(j, p):
             ORDER.append(ln)
     return lines
 
+def analyze(p, j, ink, rgb, mush):
+    """بيحلّل صفحة واحدة بتخطيط (طبعة) واحد ويرجّع كل النتايج من غير ما يكتب أي ملف.
+    بيرجّع None لو الطبعة دي مفيهاش أرقام أسطر."""
+    ih, iw = ink.shape
+    lines = page_tokens(j, p)
+    anomaly = any(ORDER[i] > min(ORDER[i + 1:]) for i in range(len(ORDER) - 1)) if len(ORDER) > 1 else False
+    if not lines: return None
+    M = max(lines); ngrid = M if p <= 2 else 15
+    gc = run_cuts(ink, ngrid) if p <= 2 else None
+    cuts, pitch = gc if gc else grid_cuts(ink, ngrid)
+    mks = MARKERS.get(str(p), [])
+    best = None
+    for off in range(0, max(1, ngrid - M + 1)):
+        tot = 0.0; res = []; mi = 0
+        for ln, toks in sorted(lines.items()):
+            bi = ln - 1 + off
+            ne = sum(1 for t in toks if t[0] == 'e')
+            mk = None
+            if ne and mi + ne <= len(mks):
+                cand = mks[mi:mi + ne]
+                ycs = [(c[2] + c[3]) / 2 * ih / 1000 for c in cand]
+                if bi < ngrid and all(cuts[bi] - pitch <= y <= cuts[bi + 1] + pitch for y in ycs):
+                    mk = [(c[0] * iw / 1000, c[1] * iw / 1000) for c in cand]
+            mi += ne
+            if bi >= ngrid: tot += 99; continue
+            band = ink[cuts[bi]:cuts[bi + 1]]
+            boxes, q = segment_line(band, [(t[0], t[1]) for t in toks], pitch, mk)
+            tot += q; res.append((ln, bi, toks, boxes, q))
+        if best is None or tot < best[0]: best = (tot, off, res)
+    tot, off, res = best
+    words = []; qs = []; csvrows = []; texts = {}
+    line_info = {bi: (toks, boxes) for ln, bi, toks, boxes, q in res if boxes is not None}
+    CB = comp_boxes(ink, cuts, line_info)
+    for ln, bi, toks, boxes, q in res:
+        qs.append(q)
+        if boxes is None: continue
+        met = line_metrics(ink[cuts[bi]:cuts[bi + 1]], boxes, toks, pitch)
+        csvrows.append([p, ln, len(toks), round(q, 3), met['bnd'], met['cut_ink'], met['min_gap'], round(met['med_gap'], 1), met['low']])
+        for ti, ((kind, txt, g, pos), (bx0, bx1)) in enumerate(zip(toks, boxes)):
+            if kind != 'w': continue
+            cb = CB.get((bi, ti))
+            if cb:   # صندوق الكلمة = اتحاد كل الحبر اللي ينتمي لها (+ هامش بسيط)
+                x0, y0, x1, y1 = cb[0] - 2, cb[1] - 2, cb[2] + 2, cb[3] + 2
+            else:    # مفيش حبر اتنسب لها: نرجع لحدود السطر
+                x0, y0, x1, y1 = bx0, cuts[bi], bx1, cuts[bi + 1]
+            x0 = max(0, x0); y0 = max(0, y0); x1 = min(iw, x1); y1 = min(ih, y1)
+            words.append([g, pos, round(x0 * 1000 / iw), round(y0 * 1000 / ih),
+                          max(1, round((x1 - x0) * 1000 / iw)), max(1, round((y1 - y0) * 1000 / ih))])
+            texts[(g, pos)] = txt
+    # --- مقاييس الصفحة ---
+    cov = np.zeros(ink.shape, bool); tm = np.zeros(ink.shape, bool)
+    for ln_, bi_, toks_, boxes_, q_ in res:
+        if boxes_ is None: continue
+        tm[cuts[bi_]:cuts[bi_ + 1], :] = True
+        for (kind_, *_r), (ax, bx) in zip(toks_, boxes_):
+            if kind_ == 'e': cov[cuts[bi_]:cuts[bi_ + 1], max(0, int(ax)):int(bx)] = True
+    for w in words:
+        x0_ = int(w[2] * iw / 1000); y0_ = int(w[3] * ih / 1000)
+        cov[y0_:y0_ + int(w[5] * ih / 1000) + 1, x0_:x0_ + int(w[4] * iw / 1000) + 1] = True
+    tot_ink = int((ink & tm).sum()); unc = int((ink & tm & ~cov).sum())
+    unc_pct = 100.0 * unc / tot_ink if tot_ink else 0.0
+    # سطور فيها حبر نص بس مفيهاش كلمات من الـAPI (غير اسم السورة والبسملة) = اختلاف ترقيم/تخطيط الصفحة
+    hdr = set()
+    for ln0, toks0 in lines.items():
+        for t0 in toks0:
+            if t0[0] == 'w' and t0[3] == 0 and t0[2] in FIRSTG:
+                hdr.add(ln0 - 1 + off)
+                if t0[2] not in (1, 1236): hdr.add(ln0 - 2 + off)
+    masses = [int(ink[cuts[i]:cuts[i + 1]].sum()) for i in range(ngrid)]
+    have = {bi_ for ln_, bi_, *_r in res}
+    typ = float(np.median([masses[i] for i in have])) if have else 0
+    orphans = [i + 1 for i in range(ngrid) if i not in have and (i + 1) not in {h + 1 for h in hdr} and masses[i] > 0.5 * typ and typ > 0
+               and (i + 1) not in hdr]
+    return dict(mush=mush, lines=lines, words=words, texts=texts, csv=csvrows, qs=qs, off=off,
+                mq=float(np.mean(qs)) if qs else 99, worst=max(qs) if qs else 99,
+                nfall=sum(1 for q in qs if q > 5), unc=unc_pct, orphans=orphans, anomaly=anomaly)
+
+def is_doubt(r):
+    return r['anomaly'] or r['nfall'] > 0 or r['worst'] > 0.5 or r['unc'] > 0.5 or len(r['orphans']) > 0
+
+def score(r):
+    """أصغر = أحسن. الترتيب: شذوذ ترقيم الأسطر ← سطور فيها حبر من غير كلمات ← حبر مكشوف ← أسطر تقسيمها تقريبي ← الجودة"""
+    return (int(r['anomaly']), len(r['orphans']), round(r['unc'] / 0.5), r['nfall'], round(r['worst'], 1), r['mq'])
+
+def suspects(result, texts):
+    """مراجعة هندسية لكل الكلمات (من غير صور): ضيّقة جدًا / جنب كلمة ضخمة / ارتفاع غريب → words-suspects.csv"""
+    out = []
+    for p, v in result.items():
+        rows = []
+        for w in sorted(v, key=lambda w: w[3] + w[5] / 2):
+            c = w[3] + w[5] / 2
+            if rows and abs(c - rows[-1][0]) < 28: rows[-1][1].append(w)
+            else: rows.append([c, [w]])
+        for c, r in rows:
+            r.sort(key=lambda w: -(w[2] + w[4]))
+            ws = sorted(w[4] for w in r); med = ws[len(ws) // 2]
+            for k, w in enumerate(r):
+                sc = 0; why = []
+                if w[4] < 16: sc += 3; why.append('ضيق جدًا')
+                elif w[4] < 22 and med > 60: sc += 1.5; why.append('ضيق')
+                nb = [r[j][4] for j in (k - 1, k + 1) if 0 <= j < len(r)]
+                if w[4] < 26 and nb and max(nb) > 2.6 * max(w[4], 1) and max(nb) > 150: sc += 1.5; why.append('جنب كلمة ضخمة')
+                if w[5] < 22 or w[5] > 85: sc += 1; why.append('ارتفاع غريب')
+                if sc >= 1.5: out.append([sc, int(p), w[0], w[1], texts.get((w[0], w[1]), ''), '+'.join(why)])
+    out.sort(key=lambda x: (-x[0], x[1]))
+    return out
+
 def main():
-    result = {}; rep = []; bad = []
+    result = {}; rep = []; bad = []; TEXTS = {}; CHOSEN = {}
     CSV.append(['page', 'line', 'tokens', 'q', 'boundaries', 'cut_through_ink', 'min_gap_px', 'median_gap_px', 'suspicious_small_gaps'])
+    PAGECSV[0].append('mushaf')
     for p in PAGES:
-        j = get_page(p); lines = page_tokens(j, p)
-        anomaly = any(ORDER[i] > min(ORDER[i + 1:]) for i in range(len(ORDER) - 1)) if len(ORDER) > 1 else False
-        if not lines: rep.append(f'{p}\tلا كلمات'); continue
-        seq_lines = [t[4] for ln0 in sorted(lines) for t in lines[ln0]] if False else None
-        flat = sorted([(t[5], t[4]) for ln0 in lines for t in lines[ln0]]) if False else None
         ink, rgb = load_page(p); ih, iw = ink.shape
-        M = max(lines); ngrid = M if p <= 2 else 15
-        gc = run_cuts(ink, ngrid) if p <= 2 else None
-        cuts, pitch = gc if gc else grid_cuts(ink, ngrid)
-        mks = MARKERS.get(str(p), [])
-        # علامات الأسطر: بالترتيب
-        mk_iter = iter(range(len(mks)))
         best = None
-        for off in range(0, max(1, ngrid - M + 1)):
-            tot = 0.0; res = []; mi = 0
-            for ln, toks in sorted(lines.items()):
-                bi = ln - 1 + off
-                ne = sum(1 for t in toks if t[0] == 'e')
-                mk = None
-                if ne and mi + ne <= len(mks):
-                    cand = mks[mi:mi + ne]
-                    ycs = [(c[2] + c[3]) / 2 * ih / 1000 for c in cand]
-                    if bi < ngrid and all(cuts[bi] - pitch <= y <= cuts[bi + 1] + pitch for y in ycs):
-                        mk = [(c[0] * iw / 1000, c[1] * iw / 1000) for c in cand]
-                mi += ne
-                if bi >= ngrid: tot += 99; continue
-                band = ink[cuts[bi]:cuts[bi + 1]]
-                boxes, q = segment_line(band, [(t[0], t[1]) for t in toks], pitch, mk)
-                tot += q; res.append((ln, bi, toks, boxes, q))
-            if best is None or tot < best[0]: best = (tot, off, res)
-        tot, off, res = best
-        words = []; qs = []
-        line_info = {bi: (toks, boxes) for ln, bi, toks, boxes, q in res if boxes is not None}
-        CB = comp_boxes(ink, cuts, line_info)
-        for ln, bi, toks, boxes, q in res:
-            qs.append(q)
-            if boxes is None: continue
-            met = line_metrics(ink[cuts[bi]:cuts[bi + 1]], boxes, toks, pitch)
-            CSV.append([p, ln, len(toks), round(q, 3), met['bnd'], met['cut_ink'], met['min_gap'], round(met['med_gap'], 1), met['low']])
-            for ti, ((kind, _, g, pos), (bx0, bx1)) in enumerate(zip(toks, boxes)):
-                if kind != 'w': continue
-                cb = CB.get((bi, ti))
-                if cb:   # صندوق الكلمة = اتحاد كل الحبر اللي ينتمي لها (+ هامش بسيط)
-                    x0, y0, x1, y1 = cb[0] - 2, cb[1] - 2, cb[2] + 2, cb[3] + 2
-                else:    # مفيش حبر اتنسب لها: نرجع لحدود السطر
-                    x0, y0, x1, y1 = bx0, cuts[bi], bx1, cuts[bi + 1]
-                x0 = max(0, x0); y0 = max(0, y0); x1 = min(iw, x1); y1 = min(ih, y1)
-                words.append([g, pos, round(x0 * 1000 / iw), round(y0 * 1000 / ih),
-                              max(1, round((x1 - x0) * 1000 / iw)), max(1, round((y1 - y0) * 1000 / ih))])
-        # --- مقاييس الصفحة ---
-        cov = np.zeros(ink.shape, bool); tm = np.zeros(ink.shape, bool)
-        for ln_, bi_, toks_, boxes_, q_ in res:
-            if boxes_ is None: continue
-            tm[cuts[bi_]:cuts[bi_ + 1], :] = True
-            for (kind_, *_r), (ax, bx) in zip(toks_, boxes_):
-                if kind_ == 'e': cov[cuts[bi_]:cuts[bi_ + 1], max(0, int(ax)):int(bx)] = True
-        for w in words:
-            x0_ = int(w[2] * iw / 1000); y0_ = int(w[3] * ih / 1000)
-            cov[y0_:y0_ + int(w[5] * ih / 1000) + 1, x0_:x0_ + int(w[4] * iw / 1000) + 1] = True
-        tot_ink = int((ink & tm).sum()); unc = int((ink & tm & ~cov).sum())
-        unc_pct = 100.0 * unc / tot_ink if tot_ink else 0.0
-        # سطور فيها حبر نص بس مفيهاش كلمات من الـAPI (غير اسم السورة والبسملة) = اختلاف ترقيم صفحات
-        hdr = set()
-        for ln0, toks0 in lines.items():
-            for t0 in toks0:
-                if t0[0] == 'w' and t0[3] == 0 and t0[2] in FIRSTG:
-                    hdr.add(ln0 - 1 + off)
-                    if t0[2] not in (1, 1236): hdr.add(ln0 - 2 + off)
-        masses = [int(ink[cuts[i]:cuts[i + 1]].sum()) for i in range(ngrid)]
-        have = {bi_ for ln_, bi_, *_r in res}
-        typ = float(np.median([masses[i] for i in have])) if have else 0
-        orphans = [i + 1 for i in range(ngrid) if i not in have and (i + 1) not in {h + 1 for h in hdr} and masses[i] > 0.5 * typ and typ > 0
-                   and (i + 1) not in hdr]
-        mq = float(np.mean(qs)) if qs else 99
-        worst = max(qs) if qs else 99
-        nfall = sum(1 for q in qs if q > 5)
-        weak = anomaly or p in BAD_PAGES
-        doubt = (not weak) and (nfall > 0 or worst > 0.5 or unc_pct > 0.5 or len(orphans) > 0)
+        for k, m in enumerate(MUSHAFS):
+            j = get_page(p, m, strict=(k == 0))
+            if j is None: continue
+            r = analyze(p, j, ink, rgb, m)
+            if r is None:
+                if k == 0: break
+                continue
+            r['score'] = score(r)
+            if best is None or r['score'] < best['score']: best = r
+            if k == 0 and not is_doubt(r): break      # الطبعة الأساسية سليمة: مفيش داعي نجرّب غيرها
+        if best is None: rep.append(f'{p}\tلا كلمات'); continue
+        r = best; words = r['words']; CSV.extend(r['csv']); TEXTS.update(r['texts'])
+        weak = r['anomaly'] or p in BAD_PAGES
+        doubt = (not weak) and is_doubt(r)
+        CHOSEN[p] = r['mush']
         result[str(p)] = [] if weak else words
-        PAGECSV.append([p, len(lines), len(words), round(unc_pct, 3), ';'.join(map(str, orphans)), nfall, int(anomaly)])
-        rep.append(f'{p}\tسطور={len(lines)} كلمات={len(words)} جودة={mq:.2f} أسوأ-سطر={worst:.2f} تغطية={100-unc_pct:.2f}% إزاحة={off}' + ('  ← اتشالت (التسميع هنا بالآية)' + (' [أرقام أسطر API غير منتظمة]' if anomaly else '') if weak else (f'  ?؟ مشكوك فيها (سطور تقسيمها تقريبي: {nfall}، حبر مكشوف: {unc_pct:.2f}%، سطور بلا كلمات: {orphans})' if doubt else '')))
-        if weak or doubt: bad.append((mq, p))
-        if p in DEBUG_PAGES or weak:
+        PAGECSV.append([p, len(r['lines']), len(words), round(r['unc'], 3), ';'.join(map(str, r['orphans'])), r['nfall'], int(r['anomaly']), r['mush']])
+        alt = '' if r['mush'] == MUSHAFS[0] else f'  [اتغيّرت الطبعة إلى {r["mush"]}]'
+        rep.append(f'{p}\tسطور={len(r["lines"])} كلمات={len(words)} جودة={r["mq"]:.2f} أسوأ-سطر={r["worst"]:.2f} تغطية={100-r["unc"]:.2f}% إزاحة={r["off"]} طبعة={r["mush"]}'
+                   + ('  ← اتشالت (التسميع هنا بالآية)' + (' [أرقام أسطر API غير منتظمة]' if r['anomaly'] else '') if weak else
+                      (f'  ?؟ مشكوك فيها (سطور تقسيمها تقريبي: {r["nfall"]}، حبر مكشوف: {r["unc"]:.2f}%، سطور بلا كلمات: {r["orphans"]})' if doubt else ''))
+                   + alt)
+        if weak or doubt: bad.append((r['mq'], p))
+        if p in DEBUG_PAGES or weak or doubt:
             im = rgb.copy(); d = ImageDraw.Draw(im)
             for w in words:
                 x, y, ww, hh = w[2] * iw / 1000, w[3] * ih / 1000, w[4] * iw / 1000, w[5] * ih / 1000
@@ -417,10 +472,16 @@ def main():
         csv.writer(f).writerows(CSV)
     with open(os.path.join(OUT, 'words-pages.csv'), 'w', encoding='utf-8', newline='') as f:
         csv.writer(f).writerows(PAGECSV)
+    sus = suspects(result, TEXTS)
+    with open(os.path.join(OUT, 'words-suspects.csv'), 'w', encoding='utf-8-sig', newline='') as f:
+        w_ = csv.writer(f); w_.writerow(['score', 'page', 'ayah_global', 'word_idx', 'text', 'why']); w_.writerows(sus)
     with open(os.path.join(OUT, 'words.json'), 'w', encoding='utf-8') as f:
         json.dump(result, f, separators=(',', ':'))
     bad.sort(reverse=True)
-    rep.append(''); rep.append('أضعف الصفحات (راجعها بالعين): ' + ', '.join(str(p) for _, p in bad[:40]))
+    sw = sum(1 for m in CHOSEN.values() if m != MUSHAFS[0])
+    rep.append(''); rep.append(f'صفحات اتغيّرت طبعتها تلقائيًا: {sw}' + (' → ' + ', '.join(f'{p}:{m}' for p, m in CHOSEN.items() if m != MUSHAFS[0]) if sw else ''))
+    rep.append(f'كلمات مشبوهة هندسيًا (words-suspects.csv): {len(sus)}')
+    rep.append('أضعف الصفحات (راجعها بالعين): ' + ', '.join(str(p) for _, p in bad[:40]))
     open(os.path.join(OUT, 'words-report.txt'), 'w', encoding='utf-8').write('\n'.join(rep))
     print('تمام ✓', sum(len(v) for v in result.values()), 'كلمة')
 
