@@ -211,26 +211,40 @@ def segment_line(ink, tokens, pitch, mk=None):
 
 def comp_boxes(ink, cuts, line_info):
     """line_info: {band_index: (tokens, boxes)} ؛ بيرجّع {(band, token_idx): (x0,y0,x1,y1)}
-    كل مكوّن حبر متّصل بيتنسب لسطر (بمركزه الرأسي) ولكلمة (بمركزه الأفقي)، فمفيش حبر يفضل من غير غطا."""
+    كل مكوّن حبر متّصل بيتنسب لسطر (بمركزه الرأسي) ولكلمة؛ ولو المكوّن لازق كلمتين بيتقسّم عند حد الكلمة،
+    فمفيش حبر يفضل من غير غطا."""
     lab, nl = ndimage.label(ink, structure=np.ones((3, 3), dtype=int))
     if nl == 0: return {}
     objs = ndimage.find_objects(lab)
     cents = ndimage.center_of_mass(ink, lab, range(1, nl + 1))
     out = {}
+    def put(k, x0, y0, x1, y1):
+        if k in out:
+            o = out[k]; out[k] = (min(o[0], x0), min(o[1], y0), max(o[2], x1), max(o[3], y1))
+        else: out[k] = (x0, y0, x1, y1)
     for ci, (sl, (cy, cx)) in enumerate(zip(objs, cents)):
         bi = int(np.searchsorted(cuts, cy, side='right')) - 1
         if bi not in line_info: continue
         toks, boxes = line_info[bi]
+        y0, y1 = sl[0].start, sl[0].stop; x0, x1 = sl[1].start, sl[1].stop
+        ov = []
+        for ti, ((kind, *_), (a_, b_)) in enumerate(zip(toks, boxes)):
+            o = min(b_, x1) - max(a_, x0)
+            if o > 0: ov.append((ti, kind, max(a_, x0), min(b_, x1), o))
+        wov = [t for t in ov if t[1] == 'w' and t[4] >= 3]
+        if len(wov) >= 2:                      # لازق كلمتين: نقسّمه عند حدودهم
+            sub = (lab[y0:y1, x0:x1] == ci + 1)
+            for ti, kind, a_, b_, o in wov:
+                ys, xs = np.where(sub[:, a_ - x0:b_ - x0])
+                if len(ys) == 0: continue
+                put((bi, ti), a_ + int(xs.min()), y0 + int(ys.min()), a_ + int(xs.max()) + 1, y0 + int(ys.max()) + 1)
+            continue
         owner = None; best = 1e9
-        for ti, ((kind, *_), (a, b)) in enumerate(zip(toks, boxes)):
-            d = 0 if a <= cx < b else min(abs(cx - a), abs(cx - b))
+        for ti, ((kind, *_), (a_, b_)) in enumerate(zip(toks, boxes)):
+            d = 0 if a_ <= cx < b_ else min(abs(cx - a_), abs(cx - b_))
             if d < best: best = d; owner = ti
         if owner is None or toks[owner][0] == 'e': continue
-        y0, y1 = sl[0].start, sl[0].stop; x0, x1 = sl[1].start, sl[1].stop
-        k = (bi, owner)
-        if k in out:
-            o = out[k]; out[k] = (min(o[0], x0), min(o[1], y0), max(o[2], x1), max(o[3], y1))
-        else: out[k] = (x0, y0, x1, y1)
+        put((bi, owner), x0, y0, x1, y1)
     return out
 
 def tight_y(ink, x0, x1, cut0, cut1, pitch):
@@ -287,6 +301,10 @@ def line_metrics(band, boxes, tokens, pitch):
     return dict(bnd=bnd, cut_ink=cut_ink, min_gap=min(gaps) if gaps else 0, med_gap=med, low=low)
 
 ORDER = []
+CNT = [7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6]
+FIRSTG = set(); _g = 1
+for _c in CNT: FIRSTG.add(_g); _g += _c
+PAGECSV = [['page', 'lines_with_words', 'words', 'uncovered_ink_pct', 'orphan_text_lines', 'fallback_lines', 'api_line_anomaly']]
 CSV = []
 def page_tokens(j, p):
     ORDER.clear()
@@ -354,13 +372,38 @@ def main():
                 x0 = max(0, x0); y0 = max(0, y0); x1 = min(iw, x1); y1 = min(ih, y1)
                 words.append([g, pos, round(x0 * 1000 / iw), round(y0 * 1000 / ih),
                               max(1, round((x1 - x0) * 1000 / iw)), max(1, round((y1 - y0) * 1000 / ih))])
+        # --- مقاييس الصفحة ---
+        cov = np.zeros(ink.shape, bool); tm = np.zeros(ink.shape, bool)
+        for ln_, bi_, toks_, boxes_, q_ in res:
+            if boxes_ is None: continue
+            tm[cuts[bi_]:cuts[bi_ + 1], :] = True
+            for (kind_, *_r), (ax, bx) in zip(toks_, boxes_):
+                if kind_ == 'e': cov[cuts[bi_]:cuts[bi_ + 1], max(0, int(ax)):int(bx)] = True
+        for w in words:
+            x0_ = int(w[2] * iw / 1000); y0_ = int(w[3] * ih / 1000)
+            cov[y0_:y0_ + int(w[5] * ih / 1000) + 1, x0_:x0_ + int(w[4] * iw / 1000) + 1] = True
+        tot_ink = int((ink & tm).sum()); unc = int((ink & tm & ~cov).sum())
+        unc_pct = 100.0 * unc / tot_ink if tot_ink else 0.0
+        # سطور فيها حبر نص بس مفيهاش كلمات من الـAPI (غير اسم السورة والبسملة) = اختلاف ترقيم صفحات
+        hdr = set()
+        for ln0, toks0 in lines.items():
+            for t0 in toks0:
+                if t0[0] == 'w' and t0[3] == 0 and t0[2] in FIRSTG:
+                    hdr.add(ln0 - 1 + off)
+                    if t0[2] not in (1, 1236): hdr.add(ln0 - 2 + off)
+        masses = [int(ink[cuts[i]:cuts[i + 1]].sum()) for i in range(ngrid)]
+        have = {bi_ for ln_, bi_, *_r in res}
+        typ = float(np.median([masses[i] for i in have])) if have else 0
+        orphans = [i + 1 for i in range(ngrid) if i not in have and (i + 1) not in {h + 1 for h in hdr} and masses[i] > 0.5 * typ and typ > 0
+                   and (i + 1) not in hdr]
         mq = float(np.mean(qs)) if qs else 99
         worst = max(qs) if qs else 99
         nfall = sum(1 for q in qs if q > 5)
         weak = anomaly or p in BAD_PAGES
-        doubt = (not weak) and (nfall > 0 or worst > 0.5)
+        doubt = (not weak) and (nfall > 0 or worst > 0.5 or unc_pct > 0.5 or len(orphans) > 0)
         result[str(p)] = [] if weak else words
-        rep.append(f'{p}\tسطور={len(lines)} كلمات={len(words)} جودة={mq:.2f} أسوأ-سطر={worst:.2f} إزاحة={off}' + ('  ← اتشالت (التسميع هنا بالآية)' + (' [أرقام أسطر API غير منتظمة]' if anomaly else '') if weak else (f'  ?؟ مشكوك فيها (سطور تقسيمها تقريبي: {nfall})' if doubt else '')))
+        PAGECSV.append([p, len(lines), len(words), round(unc_pct, 3), ';'.join(map(str, orphans)), nfall, int(anomaly)])
+        rep.append(f'{p}\tسطور={len(lines)} كلمات={len(words)} جودة={mq:.2f} أسوأ-سطر={worst:.2f} تغطية={100-unc_pct:.2f}% إزاحة={off}' + ('  ← اتشالت (التسميع هنا بالآية)' + (' [أرقام أسطر API غير منتظمة]' if anomaly else '') if weak else (f'  ?؟ مشكوك فيها (سطور تقسيمها تقريبي: {nfall}، حبر مكشوف: {unc_pct:.2f}%، سطور بلا كلمات: {orphans})' if doubt else '')))
         if weak or doubt: bad.append((mq, p))
         if p in DEBUG_PAGES or weak:
             im = rgb.copy(); d = ImageDraw.Draw(im)
@@ -372,6 +415,8 @@ def main():
     import csv
     with open(os.path.join(OUT, 'words-lines.csv'), 'w', encoding='utf-8', newline='') as f:
         csv.writer(f).writerows(CSV)
+    with open(os.path.join(OUT, 'words-pages.csv'), 'w', encoding='utf-8', newline='') as f:
+        csv.writer(f).writerows(PAGECSV)
     with open(os.path.join(OUT, 'words.json'), 'w', encoding='utf-8') as f:
         json.dump(result, f, separators=(',', ':'))
     bad.sort(reverse=True)
