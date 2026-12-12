@@ -436,14 +436,16 @@ def main():
     PAGECSV[0].append('mushaf')
     for p in PAGES:
         ink, rgb = load_page(p); ih, iw = ink.shape
-        best = None
+        best = None; tried = []
         for k, m in enumerate(MUSHAFS):
             j = get_page(p, m, strict=(k == 0))
-            if j is None: continue
+            if j is None: tried.append(f'{m}:مش اتحمّلت'); continue
             r = analyze(p, j, ink, rgb, m)
             if r is None:
+                tried.append(f'{m}:بلا أرقام أسطر')
                 if k == 0: break
                 continue
+            tried.append(f'{m}:سطور-بلا-كلمات={r["orphans"]} حبر-مكشوف={r["unc"]:.1f}% كلمات={len(r["words"])}')
             r['score'] = score(r)
             if best is None or r['score'] < best['score']: best = r
             if k == 0 and not is_doubt(r): break      # الطبعة الأساسية سليمة: مفيش داعي نجرّب غيرها
@@ -458,7 +460,7 @@ def main():
         rep.append(f'{p}\tسطور={len(r["lines"])} كلمات={len(words)} جودة={r["mq"]:.2f} أسوأ-سطر={r["worst"]:.2f} تغطية={100-r["unc"]:.2f}% إزاحة={r["off"]} طبعة={r["mush"]}'
                    + ('  ← اتشالت (التسميع هنا بالآية)' + (' [أرقام أسطر API غير منتظمة]' if r['anomaly'] else '') if weak else
                       (f'  ?؟ مشكوك فيها (سطور تقسيمها تقريبي: {r["nfall"]}، حبر مكشوف: {r["unc"]:.2f}%، سطور بلا كلمات: {r["orphans"]})' if doubt else ''))
-                   + alt)
+                   + alt + (('  | جرّبنا: ' + ' ؛ '.join(tried)) if len(tried) > 1 else ''))
         if weak or doubt: bad.append((r['mq'], p))
         if p in DEBUG_PAGES or weak or doubt:
             im = rgb.copy(); d = ImageDraw.Draw(im)
