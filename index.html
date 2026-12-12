@@ -78,6 +78,24 @@ html[data-inv="1"] .hl{background:rgba(201,162,74,.5);mix-blend-mode:screen}
 .rb.cur{background:#c9a24a66;box-shadow:inset 0 0 0 2px var(--green)}
 .rb span{font-size:16px;opacity:.85}
 .st h4{margin:14px 0 6px;color:var(--green);font-size:18px}
+.st .sc{border:1px solid #c9a24a77;border-radius:14px;margin:10px 0;background:color-mix(in srgb,var(--ink) 3%,transparent);overflow:hidden}
+.st .sc>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 12px;font-weight:700;font-size:18px;color:var(--green);cursor:pointer}
+.st .sc>summary::-webkit-details-marker{display:none}
+.st .sc>summary::after{content:'‹';margin-inline-start:auto;font-size:24px;line-height:1;transition:transform .2s}
+.st .sc[open]>summary::after{transform:rotate(-90deg)}
+.st .sc[open]>summary{border-bottom:1px solid #c9a24a44}
+.st .ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#c9a24a30;font-size:18px;flex:none}
+.st .sb{padding:2px 12px 12px}
+.st .sb h5{margin:12px 0 6px;font-size:14px;opacity:.7;font-weight:700}
+.st .row{padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 9%,transparent)}
+.st .sb>.row:last-child{border-bottom:0}
+.st .rl{display:flex;flex-direction:column;line-height:1.45;flex:1;min-width:0}
+.st .rl small{font-size:13.5px;opacity:.68;font-weight:400}
+.st .tm{display:flex;gap:6px;align-items:center;flex:none}
+.st .nt{border:0;font-size:14px;opacity:.78;line-height:1.7;margin:6px 0}
+.st .sc .sc{margin:10px 0 0;background:none;border-style:dashed}
+.st .sc .sc>summary{font-size:16px;padding:8px 10px}
+.st .qk{margin:4px 0 2px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{font-size:16px;border:1.5px solid #c9a24a88;background:none;border-radius:12px;padding:6px 12px;color:var(--ink);display:flex;align-items:center;gap:8px}
 .chip.on{border-color:var(--green);box-shadow:inset 0 0 0 1.5px var(--green);background:#c9a24a30;font-weight:700}
@@ -482,19 +500,25 @@ function goAyah(s,n,quiet){
 }
 // ---------- الإعدادات ----------
 function swatch(c){return '<span class="sw" style="background:linear-gradient(90deg,'+c.ln+' 0 22%,'+c.bg+' 22% 78%,'+c.pt+' 78% 100%)"></span>';}
+var SETOPEN={};
 const MODES={stop:'يقف في آخر الربع',repeat:'يكرر الربع',next:'يكمل للربع اللي بعده'};
 function buildSettings(){
   const th=Object.entries(TH).map(([k,v])=>'<button class="chip'+(ST.theme===k?' on':'')+'" data-th="'+k+'"><span class="sw" style="background:linear-gradient(90deg,'+v.paper+' 0 50%,'+v.bar+' 50%)"></span>'+v.n+'</button>').join('');
   const fr='<button class="chip'+(ST.frame==='plain'?' on':'')+'" data-fr="plain">خط ذهبي مزدوج</button><button class="chip'+(ST.frame==='orn'?' on':'')+'" data-fr="orn">زخرفة (بلون المصحف)</button>'+Object.entries(PAL).map(([k,v])=>'<button class="chip'+(ST.frame===k?' on':'')+'" data-fr="'+k+'">'+swatch(v)+v.n+'</button>').join('')+'<button class="chip'+(ST.frame==='none'?' on':'')+'" data-fr="none">بدون إطار</button>';
   const ac='<button class="chip'+(ST.acc==='auto'?' on':'')+'" data-ac="auto">تلقائي</button>'+Object.entries(ACC).map(([k,v])=>'<button class="chip'+(ST.acc===k?' on':'')+'" data-ac="'+k+'"><span class="sw" style="background:'+v.c+'"></span>'+v.n+'</button>').join('');
   const md=Object.entries(MODES).map(([k,v])=>'<button class="chip'+(ST.mode===k?' on':'')+'" data-md="'+k+'">'+v+'</button>').join('');
-  $('setb').innerHTML='<div class="chips"><button class="btn" id="hfopen">🎓 التحفيظ</button><button class="btn o" id="bmopen">🔖 العلامات</button><button class="btn o" id="khopen">📅 الختمات</button><button class="btn o" id="hzopen">🧠 خطط الحفظ</button></div><h4>المظهر</h4><div class="chips">'+th+'</div><h4>لون المصحف</h4><div class="chips">'+ac+'</div><h4>الإطار</h4><div class="chips">'+fr+'</div>'+
-   '<h4>وضع الحفظ</h4><div class="row"><span>إخفاء الآيات (دوس على آية تظهر)</span><button class="tg'+(ST.hide?' on':'')+'" id="tgh" aria-label="إخفاء"></button></div><div class="row"><span>تلوين أرقام الآيات بلون المصحف</span><button class="tg'+(ST.numc?' on':'')+'" id="tgn" aria-label="تلوين"></button></div><h4>تظليل ما خارج الربع</h4><div class="row"><span>إخفاء الآيات اللي مش في الربع</span><button class="tg'+(ST.shade?' on':'')+'" id="tgs" aria-label="تظليل"></button></div>'+
-   '<div class="row"><span>القوة</span><input type="range" id="vs" min="45" max="95" value="'+Math.round(ST.veil*100)+'"></div>'+
-   '<h4>الاستماع</h4><div class="chips">'+md+'</div>'+
-   '<h4>التفسير</h4><div class="row"><span>حجم الخط</span><input type="range" id="tfs" min="13" max="26" value="'+ST.tfs+'"></div>'+
-   '<h4>التسميع بالصوت (تجريبي)</h4><div class="row"><span>إظهار زر 🎙 في الشريط</span><button class="tg'+(ST.tl?' on':'')+'" id="tgt" aria-label="التسميع بالصوت"></button></div><p style="border:0;font-size:15px;opacity:.8">من غير الخيار ده التطبيق مش بيحمّل أي حاجة. مع الإخفاء شغّال: الآية بتظهر لما تقراها وتعدّي للي بعدها. من غير الإخفاء: قول آية والتطبيق يفتحها. بيكشف الكلمات الغلط أو الناقصة، مش التجويد. مبني على Tilawa (tilawa.dev) — كود MIT ونموذج CC BY 4.0. الصوت بيتعالج على جهازك ومش بيتبعت لأي حد.</p><div class="row"><span id="tlst">…</span><button class="btn o" id="tlgo">⬇ تحميل ملف التسميع</button></div><div class="bar"><i id="tlbar"></i></div><div class="row"><span>جهّز التسميع أول ما أفتح التطبيق (أسرع، بيستهلك ذاكرة)</span><button class="tg'+(ST.tlw?' on':'')+'" id="tgw" aria-label="تجهيز مسبق"></button></div><div class="row"><span>إيقاف صارم: ما يكمّلش لحد ما تقول الكلمة صح</span><button class="tg'+(ST.strict?' on':'')+'" id="tgs" aria-label="إيقاف صارم"></button></div><div class="row"><span>تلميح: لو سكت ٧ ثواني، الكلمة الجاية تومض مرتين</span><button class="tg'+(ST.tlhint?' on':'')+'" id="tgh2" aria-label="تلميح"></button></div><div class="row"><span>العلامات الحمراء المحفوظة: '+ERR.size+'</span><button class="btn o" id="clrred">امسح</button></div><div class="row"><span>صوت قصير عند الغلط (الآيفون ما بيسمحش بالاهتزاز من المتصفح)</span><button class="tg'+(ST.tlbeep?' on':'')+'" id="tgb" aria-label="صوت التنبيه"></button></div><div class="row"><span>مراجعة حدود الكلمات (مستطيلات حمرا + زرار 🚩 لتعليم الصفحة الغلط)</span><button class="tg'+(ST.wdbg?' on':'')+'" id="tgx" aria-label="مراجعة الكلمات"></button></div><div class="row"><span>نسخ أرقام الصفحات الغلط</span><button class="btn o" id="cpbad">📋 نسخ</button></div><div class="row"><span>شاشة تشخيص التسميع (أحداث حيّة على الشاشة)</span><button class="tg'+(ST.dbg?' on':'')+'" id="tgd" aria-label="تشخيص"></button></div><div class="row"><span>نسخ آخر أحداث التسميع (للتشخيص)</span><button class="btn o" id="tlcp">📋 نسخ</button></div><p id="tlerr" style="border:0;font-size:14px;opacity:.8;direction:ltr;text-align:left"></p>'+
-   '<h4>التذكيرات والتحديث</h4><div class="row"><span>تنبيه عند فتح التطبيق لو فيه ورد/حفظ/مراجعة ناقصة</span><button class="tg'+(ST.rem?' on':'')+'" id="tgr" aria-label="تذكير"></button></div><div class="row"><span>تذكير يومي في التقويم</span><span><input type="time" id="remt" value="21:00" class="fs" style="max-width:none"> <button class="btn o" id="remgo">📅 ضيف</button></span></div><div class="row"><span>إصدار التطبيق '+ar(APPV)+'</span><button class="btn o" id="updgo">🔄 تحديث الآن</button></div><p style="border:0;font-size:15px;opacity:.8">التنبيه وهو مقفول محتاج سيرفر؛ بدله التقويم بيرنّ في الوقت اللي تختاره.</p><h4>القراءة بدون إنترنت</h4><div id="dlinfo" class="row"><span>…</span></div><div class="bar"><i id="dlbar"></i></div><div class="chips"><button class="btn" id="dlgo">تحميل كل الصفحات والتفسير</button><button class="btn o" id="dlclr">مسح</button></div><p style="border:0;font-size:15px;opacity:.8">حوالي ١٠٠ ميجا. التلاوة والبحث بيحتاجوا إنترنت.</p>';
+  const T=(id,on,label,sub)=>'<div class="row"><span class="rl">'+label+(sub?'<small>'+sub+'</small>':'')+'</span><button class="tg'+(on?' on':'')+'" id="'+id+'" aria-label="'+label+'"></button></div>';
+  const SC=(k,ic,title,body,cls)=>'<details class="sc'+(cls?' '+cls:'')+'" data-k="'+k+'"'+(SETOPEN[k]?' open':'')+'><summary><span class="ic">'+ic+'</span><span>'+title+'</span></summary><div class="sb">'+body+'</div></details>';
+  const sLook='<h5>الثيم</h5><div class="chips">'+th+'</div><h5>لون المصحف</h5><div class="chips">'+ac+'</div><h5>الإطار</h5><div class="chips">'+fr+'</div>'+T('tgn',ST.numc,'تلوين أرقام الآيات','بلون المصحف');
+  const sMem=T('tgh',ST.hide,'إخفاء الآيات','دوس على آية تظهر')+T('tgs',ST.shade,'تظليل ما خارج الربع','إخفاء الآيات اللي مش في الربع')+'<div class="row"><span class="rl">قوة التظليل</span><input type="range" id="vs" min="45" max="95" value="'+Math.round(ST.veil*100)+'"></div>';
+  const sLis='<h5>لما الربع يخلص</h5><div class="chips">'+md+'</div><h5>التفسير</h5><div class="row"><span class="rl">حجم الخط</span><input type="range" id="tfs" min="13" max="26" value="'+ST.tfs+'"></div>';
+  const sInfo='<p class="nt">من غير خيار الزرار ده التطبيق مش بيحمّل أي حاجة. مع الإخفاء شغّال: الآية بتظهر لما تقراها وتعدّي للي بعدها. من غير الإخفاء: قول آية والتطبيق يفتحها. بيكشف الكلمات الغلط أو الناقصة، مش التجويد. مبني على Tilawa (tilawa.dev) — كود MIT ونموذج CC BY 4.0. الصوت بيتعالج على جهازك ومش بيتبعت لأي حد.</p>';
+  const sTools=T('tgx',ST.wdbg,'مراجعة حدود الكلمات','مستطيلات حمرا + زرار 🚩 لتعليم الصفحة الغلط')+'<div class="row"><span class="rl">نسخ أرقام الصفحات الغلط</span><button class="btn o" id="cpbad">📋 نسخ</button></div>'+T('tgd',ST.dbg,'شاشة تشخيص التسميع','أحداث حيّة على الشاشة')+'<div class="row"><span class="rl">نسخ آخر أحداث التسميع</span><button class="btn o" id="tlcp">📋 نسخ</button></div><p id="tlerr" class="nt" style="direction:ltr;text-align:left"></p>';
+  const sTl=T('tgt',ST.tl,'إظهار زر 🎙 في الشريط','من غير الخيار ده التطبيق مش بيحمّل أي حاجة')+'<div class="row" style="flex-wrap:wrap"><span class="rl" id="tlst" style="flex:1 0 100%">…</span><button class="btn o" id="tlgo">⬇ تحميل ملف التسميع</button></div><div class="bar"><i id="tlbar"></i></div>'+T('tgw',ST.tlw,'جهّز التسميع أول ما أفتح التطبيق','أسرع، بس بيستهلك ذاكرة')+T('tgst',ST.strict,'إيقاف صارم','ما يكمّلش لحد ما تقول الكلمة صح')+T('tgh2',ST.tlhint,'تلميح','لو سكت ٧ ثواني، الكلمة الجاية تومض مرتين')+T('tgb',ST.tlbeep,'صوت قصير عند الغلط','الآيفون ما بيسمحش بالاهتزاز من المتصفح')+'<div class="row"><span class="rl">العلامات الحمراء المحفوظة<small>'+ar(ERR.size)+'</small></span><button class="btn o" id="clrred">امسح</button></div>'+SC('tlinfo','ℹ️','عن الميزة',sInfo,'in')+SC('tltools','🛠','أدوات المراجعة والتشخيص',sTools,'in');
+  const sRem=T('tgr',ST.rem,'تنبيه عند فتح التطبيق','لو فيه ورد/حفظ/مراجعة ناقصة')+'<div class="row"><span class="rl">تذكير يومي في التقويم<small>التنبيه وهو مقفول محتاج سيرفر؛ بدله التقويم بيرنّ في الوقت اللي تختاره</small></span><span class="tm"><input type="time" id="remt" value="21:00" class="fs" style="max-width:none"> <button class="btn o" id="remgo">📅 ضيف</button></span></div><div class="row"><span class="rl">إصدار التطبيق '+ar(APPV)+'</span><button class="btn o" id="updgo">🔄 تحديث الآن</button></div>';
+  const sOff='<div id="dlinfo" class="row"><span>…</span></div><div class="bar"><i id="dlbar"></i></div><div class="chips"><button class="btn" id="dlgo">تحميل كل الصفحات والتفسير</button><button class="btn o" id="dlclr">مسح</button></div><p class="nt">حوالي ١٠٠ ميجا. التلاوة والبحث بيحتاجوا إنترنت.</p>';
+  $('setb').innerHTML='<div class="chips qk"><button class="btn" id="hfopen">🎓 التحفيظ</button><button class="btn o" id="bmopen">🔖 العلامات</button><button class="btn o" id="khopen">📅 الختمات</button><button class="btn o" id="hzopen">🧠 خطط الحفظ</button></div>'+SC('look','🎨','المظهر',sLook)+SC('mem','🧠','الحفظ والإخفاء',sMem)+SC('lis','🎧','الاستماع والتفسير',sLis)+SC('tl','🎙','التسميع بالصوت (تجريبي)',sTl)+SC('rem','🔔','التذكيرات والتحديث',sRem)+SC('off','📥','القراءة بدون إنترنت',sOff);
+  document.querySelectorAll('#setb details').forEach(d=>d.addEventListener('toggle',()=>{SETOPEN[d.dataset.k]=d.open?1:0;}));
   document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{ST.theme=b.dataset.th;applyTheme();save();buildSettings();});
   document.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{ST.frame=b.dataset.fr;applyFrame();save();buildSettings();});
   document.querySelectorAll('[data-ac]').forEach(b=>b.onclick=()=>{ST.acc=b.dataset.ac;applyTheme();applyFrame();save();buildSettings();if(LASTQ)pages(LASTQ);});
@@ -502,7 +526,7 @@ function buildSettings(){
   document.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{ST.mode=b.dataset.md;save();buildSettings();});
   $('tgh').onclick=()=>{TLHIDE=false;ST.hide=!ST.hide;rvClear();save();buildSettings();if(LASTQ)pages(LASTQ);};
   $('tgn').onclick=()=>{ST.numc=!ST.numc;save();buildSettings();if(LASTQ)pages(LASTQ);};
-  $('khopen').onclick=openKh;$('hzopen').onclick=openHz;$('tgt').onclick=()=>{ST.tl=!ST.tl;save();buildSettings();micVis();};$('tlgo').onclick=tlDownload;$('tgx').onclick=async()=>{ST.wdbg=!ST.wdbg;if(ST.wdbg)await loadWords();save();applyWdbg();buildSettings();if(LASTQ)pages(LASTQ);};$('cpbad').onclick=copyBad;$('tgs').onclick=()=>{ST.strict=!ST.strict;TL.gate=null;save();buildSettings();};$('tgh2').onclick=()=>{ST.tlhint=!ST.tlhint;save();buildSettings();};$('clrred').onclick=()=>{tlClearRed();buildSettings();};$('tgb').onclick=()=>{ST.tlbeep=!ST.tlbeep;save();buildSettings();};$('tgw').onclick=()=>{ST.tlw=!ST.tlw;save();buildSettings();if(ST.tlw)tlWarmSoon();};$('tgd').onclick=()=>{ST.dbg=!ST.dbg;save();buildSettings();if(!ST.dbg)tlDbgClear();};$('tlcp').onclick=tlCopy;tlUI();$('tgr').onclick=()=>{ST.rem=!ST.rem;save();buildSettings();showRem(true);};$('remgo').onclick=remICS;$('updgo').onclick=forceUpdate;
+  $('khopen').onclick=openKh;$('hzopen').onclick=openHz;$('tgt').onclick=()=>{ST.tl=!ST.tl;save();buildSettings();micVis();};$('tlgo').onclick=tlDownload;$('tgx').onclick=async()=>{ST.wdbg=!ST.wdbg;if(ST.wdbg)await loadWords();save();applyWdbg();buildSettings();if(LASTQ)pages(LASTQ);};$('cpbad').onclick=copyBad;$('tgst').onclick=()=>{ST.strict=!ST.strict;TL.gate=null;save();buildSettings();};$('tgh2').onclick=()=>{ST.tlhint=!ST.tlhint;save();buildSettings();};$('clrred').onclick=()=>{tlClearRed();buildSettings();};$('tgb').onclick=()=>{ST.tlbeep=!ST.tlbeep;save();buildSettings();};$('tgw').onclick=()=>{ST.tlw=!ST.tlw;save();buildSettings();if(ST.tlw)tlWarmSoon();};$('tgd').onclick=()=>{ST.dbg=!ST.dbg;save();buildSettings();if(!ST.dbg)tlDbgClear();};$('tlcp').onclick=tlCopy;tlUI();$('tgr').onclick=()=>{ST.rem=!ST.rem;save();buildSettings();showRem(true);};$('remgo').onclick=remICS;$('updgo').onclick=forceUpdate;
   $('tgs').onclick=()=>{ST.shade=!ST.shade;save();buildSettings();if(LASTQ)pages(LASTQ);};
   $('vs').oninput=e=>{ST.veil=e.target.value/100;document.documentElement.style.setProperty('--veil',ST.veil);};
   $('vs').onchange=save;
@@ -594,15 +618,16 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 
 // ---------- تلوين أرقام الآيات + وضع الحفظ (إخفاء الآيات) ----------
 function ringTint(p){if(!MK||!MK[p]||ST.acc==='auto'||!ST.numc)return'';return MK[p].map(m=>box(m[0],m[2],m[1]-m[0],m[3]-m[2],'mkc')).join('');}
-function ayWordsOK(g){const nw=(typeof tlNW==='function')?tlNW(g):0;return !nw||(WC[g]||0)>=nw-1;}
+var CVWHY={};
+function ayWordsOK(g){const nw=(typeof tlNW==='function')?tlNW(g):0;const ok=!nw||(WC[g]||0)>=nw-1;if(ok)delete CVWHY[g];else CVWHY[g]=[nw,WC[g]||0];return ok;}
 function covers(p,f,l){
   if(ST.wdbg&&WD&&WD[p]&&WD[p].length){return WD[p].map(w=>'<i class="cw dbg" style="left:'+w[2]/10+'%;top:'+w[3]/10+'%;width:'+w[4]/10+'%;height:'+w[5]/10+'%"></i>').join('');}
   if(!ST.hide||!MK||!MK[p])return'';
   if(WD&&WD[p]&&WD[p].length){
-    let q='';
-    for(const w of WD[p]){const g=w[0];if(g<f||g>l||!ayWordsOK(g))continue;const k=g*1000+w[1];q+='<i class="cw'+((RV.has(g)||RW.has(k))?' off':'')+(ERR.has(k)?' err':'')+'" data-g="'+g+'" data-k="'+k+'" style="left:'+w[2]/10+'%;top:'+w[3]/10+'%;width:'+w[4]/10+'%;height:'+w[5]/10+'%"></i>';}
+    let q='';const okm={};const ok=g=>(g in okm)?okm[g]:(okm[g]=ayWordsOK(g));
+    for(const w of WD[p]){const g=w[0];if(g<f||g>l||!ok(g))continue;const k=g*1000+w[1];q+='<i class="cw'+((RV.has(g)||RW.has(k))?' off':'')+(ERR.has(k)?' err':'')+'" data-g="'+g+'" data-k="'+k+'" style="left:'+w[2]/10+'%;top:'+w[3]/10+'%;width:'+w[4]/10+'%;height:'+w[5]/10+'%"></i>';}
     const b0=CUM[p],n0=MK[p].length;   // آيات ناقص لها كلمات في words.json: نغطيها كآية كاملة بدل ما تفضل ظاهرة
-    for(let g=Math.max(f,b0+1);g<=Math.min(l,b0+n0+1);g++){if(ayWordsOK(g))continue;const R=ayRects(p,g);if(!R)continue;
+    for(let g=Math.max(f,b0+1);g<=Math.min(l,b0+n0+1);g++){if(ok(g))continue;const R=ayRects(p,g);if(!R)continue;
       q+=R.map(r=>'<i class="cv'+(RV.has(g)?' off':'')+(ERR.has(g*1000+999)?' err':'')+'" data-g="'+g+'" style="left:'+r[0]/10+'%;top:'+r[1]/10+'%;width:'+r[2]/10+'%;height:'+r[3]/10+'%"></i>').join('');}
     return q;}
   const b=CUM[p],n=MK[p].length;let h='';
@@ -919,7 +944,7 @@ function hzListen(id,kind){
 $('hzc').onclick=closeAll;
 
 // ---------- تذكيرات وتحديث ----------
-const APPV=16;
+const APPV=17;
 function pendingList(){
   const out=[],today=todayS();
   KH.forEach(k=>{if(k.ptr<240&&khDay(k)>=0&&khExp(k)>k.ptr)out.push('ورد «'+k.name+'»');});
@@ -1066,7 +1091,7 @@ async function tlDownload(){
   finally{tlTrack(false);clearInterval(iv);TL.dl=false;tlUI();}
 }
 function tlG(s,n){const x=ayahs.find(a=>a.sn===s&&a.numberInSurah===n);return x?x.number:0;}
-function tlNW(g){const x=ayahs.find(a=>a.number===g);if(!x)return 0;let t=x.text;if(x.numberInSurah===1&&x.sn!==1&&x.sn!==9)t=t.split(' ').slice(4).join(' ');return t.trim().split(/\s+/).length;}
+function tlNW(g){const x=ayahs.find(a=>a.number===g);if(!x)return 0;let w=x.text.trim().split(/\s+/).filter(t=>/[\u0621-\u063A\u0641-\u064A\u0671-\u06D3]/.test(t));if(x.numberInSurah===1&&x.sn!==1&&x.sn!==9)w=w.slice(4);return w.length;}
 function tlReveal(g){if(!ST.hide||RV.has(g))return;RV.add(g);setAyahCovers(g,true);errClear(g,-1);}
 function tlLabel(c){c=String(c||'').toLowerCase();return /skip|passage/.test(c)?'اتخطّيت كلام قبل المكان ده':/miss|omit|drop/.test(c)?'كلمة ناقصة':/extra|add|insert/.test(c)?'كلمة زيادة':/sub|diff|wrong|replac/.test(c)?'قلت كلمة غير المكتوبة':'ملاحظة';}
 function tlWT(g,w){const x=ayahs.find(a=>a.number===g);if(!x||typeof w!=='number')return '';let t=x.text;if(x.numberInSurah===1&&x.sn!==1&&x.sn!==9)t=t.split(' ').slice(4).join(' ');const arr=t.trim().split(/\s+/);return arr[Math.max(0,w-tlBase())]||'';}
@@ -1079,7 +1104,7 @@ function tlDbg(str){
   d.textContent='['+TL.log.length+' أحداث · وضع '+TL.mode+' · كلمات '+(WD?'نعم':'لا')+']\n'+TL.dbgL.join('\n');d.style.display='block';
 }
 async function tlCopy(){
-  const info={app:APPV,mode:TL.mode,words:!!WD,hide:ST.hide,minw:TL.minw,nev:TL.nev,lg:TL.lg,lp:TL.lp,gTo:TL.gTo,notes:TL.notes};
+  const info={app:APPV,mode:TL.mode,words:!!WD,hide:ST.hide,minw:TL.minw,nev:TL.nev,lg:TL.lg,lp:TL.lp,gTo:TL.gTo,notes:TL.notes,cvfull:Object.keys(CVWHY).map(g=>tlFmt(+g)+' كلمات-النص/words.json='+CVWHY[g][0]+'/'+CVWHY[g][1])};
   const txt='TL-DEBUG '+JSON.stringify(info)+'\n'+TL.log.join('\n');
   try{await navigator.clipboard.writeText(txt);toast('اتنسخت '+TL.log.length+' حدث — الصقها في الشات',3000);}
   catch(e){closeAll();const t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;inset:20% 5% auto 5%;height:40%;z-index:60;width:90%';document.body.appendChild(t);t.focus();t.select();t.onblur=()=>t.remove();toast('انسخ النص من المربع',4000);}
