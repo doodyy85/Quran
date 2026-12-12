@@ -18,11 +18,12 @@ jobs:
           path: |
             words-report.txt
             words-lines.csv
+            words-pages.csv
             words-debug
       - run: |
           rm -rf words-cache
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add words.json words-report.txt words-lines.csv words-debug
+          git add words.json words-report.txt words-lines.csv words-pages.csv words-debug
           git diff --cached --quiet || git commit -m "Build words.json"
           git push
