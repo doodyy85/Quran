@@ -26,6 +26,14 @@ BAD_PAGES = set()
 if os.path.exists(BAD_FILE):
     BAD_PAGES = {int(x) for x in open(BAD_FILE, encoding='utf-8').read().replace('\n', ',').split(',') if x.strip().isdigit()}
 
+NONJOIN = set('ادذرزوأإآٱؤء')
+def max_inner_gaps(t):
+    """أقصى عدد فجوات ممكنة جوه الكلمة نفسها: بعد كل حرف مبيتّصلش بالحرف اللي بعده (ا د ذ ر ز و ء ...) ومش آخر حرف في الكلمة.
+    كلمة من غير نص = مفيش قيد."""
+    ls = [c for c in t if unicodedata.category(c).startswith('L') and c != '\u0640']
+    if not ls: return 99
+    return sum(1 for c in ls[:-1] if c in NONJOIN)
+
 def letter_w(t):
     w = 0.0
     for c in t:
@@ -39,6 +47,8 @@ def letter_w(t):
         else: w += 1.0
     return w if w > 0 else 4.0 if not t else 0.45
 
+JOINPEN = float(os.environ.get('JOINPEN', 1.5))
+_JP = [0.0]   # القيمة الحالية جوه _core (بتتبدّل في analyze)   # عقوبة كل فجوة زيادة عن اللي حروف الكلمة تسمح بيه (٠ = إلغاء)
 MUSHAFS = [int(x) for x in os.environ.get('MUSHAFS', '2,1,19').split(',') if x.strip()]   # أولهم الأساسي؛ الباقي بدائل بتتجرّب بس للصفحات المشكوك فيها
 
 def _fetch(url, strict):
@@ -181,6 +191,8 @@ def _core(ink, tokens, pitch):
         return _fmt(l, r, cuts, n), 99.0
     P = np.concatenate([[0.0], C, [float(W)]]); Gb = np.concatenate([[0], G, [0]])
     M = len(P); INF = 1e18
+    mi_ = np.array([max_inner_gaps(t) if k == 'w' else 0 for k, t in tokens])
+    inner = np.arange(M)[None, :] - np.arange(M)[:, None] - 1       # عدد الفجوات اللي بين حدّين
     dp = np.full((n + 1, M), INF); bk = np.full((n + 1, M), -1, dtype=int); dp[0, 0] = 0
     w = P[None, :] - P[:, None]
     for i in range(1, n + 1):
@@ -189,6 +201,7 @@ def _core(ink, tokens, pitch):
         with np.errstate(all='ignore'):
             lr = np.log(np.maximum(w, 1e-6) / ei)
         pen = np.where(lr < 0, (lr ** 2) * 3.0, (lr ** 2) * (0.9 if kind == 'w' else 3.0))
+        pen = pen + _JP[0] * np.maximum(0, inner - mi_[i - 1])
         pen = np.where(valid, pen, INF)
         bonus = -0.12 * np.minimum(Gb, 30)[None, :] * (1 if i < n else 0)
         tot = dp[i - 1][:, None] + pen + bonus
@@ -385,6 +398,7 @@ def next_starts_surah(jn, pn):
             if first is None or k < first: first = k
     return bool(first and first[2] == 1 and first[1] in FIRSTG)
 
+JOIN_FIXED = [0]
 def analyze(p, js, ink, rgb, mush, merge=True):
     """بيحلّل صفحة واحدة بتخطيط (طبعة) واحد ويرجّع كل النتايج من غير ما يكتب أي ملف.
     بيرجّع None لو الطبعة دي مفيهاش أرقام أسطر."""
@@ -412,7 +426,18 @@ def analyze(p, js, ink, rgb, mush, merge=True):
             mi += ne
             if bi >= ngrid: tot += 99; continue
             band = ink[cuts[bi]:cuts[bi + 1]]
-            boxes, q = segment_line(band, [(t[0], t[1]) for t in toks], pitch, mk)
+            tk = [(t[0], t[1]) for t in toks]
+            _JP[0] = 0.0
+            boxes, q = segment_line(band, tk, pitch, mk)            # التقسيم القديم بالظبط
+            if JOINPEN > 0 and boxes is not None and len(tk) > 1:
+                _JP[0] = JOINPEN
+                b1, q1 = segment_line(band, tk, pitch, mk)         # + قيد حروف الوصل
+                _JP[0] = 0.0
+                if b1 is not None:
+                    m0 = line_metrics(band, boxes, tk, pitch); m1 = line_metrics(band, b1, tk, pitch)
+                    # نقبل الجديد بس لو الحدود في فجوات صغيرة / القاطعة للحبر اتحسّنت ومزادتش
+                    if (m1['low'], m1['cut_ink']) < (m0['low'], m0['cut_ink']) and m1['low'] <= m0['low'] and m1['cut_ink'] <= m0['cut_ink']:
+                        boxes, q = b1, q1; JOIN_FIXED[0] += 1
             tot += q; res.append((ln, bi, toks, boxes, q))
         if best is None or tot < best[0]: best = (tot, off, res)
     tot, off, res = best
@@ -558,6 +583,7 @@ def main():
     bad.sort(reverse=True)
     sw = sum(1 for m in CHOSEN.values() if m != MUSHAFS[0])
     rep.append(''); rep.append(f'صفحات اتغيّرت طبعتها تلقائيًا: {sw}' + (' → ' + ', '.join(f'{p}:{m}' for p, m in CHOSEN.items() if m != MUSHAFS[0]) if sw else ''))
+    rep.append(f'أسطر اتحسّن تقسيمها بقيد حروف الوصل (مقاييسها اتحسّنت): {JOIN_FIXED[0]}')
     rep.append(f'كلمات مشبوهة هندسيًا (words-suspects.csv): {len(sus)}')
     rep.append('أضعف الصفحات (راجعها بالعين): ' + ', '.join(str(p) for _, p in bad[:40]))
     open(os.path.join(OUT, 'words-report.txt'), 'w', encoding='utf-8').write('\n'.join(rep))
