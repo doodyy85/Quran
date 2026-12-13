@@ -11,6 +11,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install pillow numpy requests scipy
+      - run: rm -rf words-debug
       - run: python scripts/build_words.py
       - uses: actions/upload-artifact@v4
         with:
