@@ -14,8 +14,8 @@ from PIL import Image, ImageDraw
 
 ROOT = os.environ.get('ROOT', '.')
 OUT = os.environ.get('OUT', '.')
-API = ('https://api.quran.com/api/v4/verses/by_page/{p}?words=true&per_page=300&mushaf={m}'
-       '&word_fields=line_number,page_number,position,char_type_name,text_uthmani')
+API = 'https://api.quran.com/api/v4/verses/by_page/{p}?words=true&per_page=300&mushaf={m}'                       # تخطيط الأسطر (أرقام الصفحة والسطر لكل كلمة)
+API_TXT = 'https://api.quran.com/api/v4/verses/by_page/{p}?words=true&per_page=300&mushaf={m}&word_fields=text_uthmani'   # النص (لتقدير عرض الكلمات)
 DEBUG_PAGES = {int(x) for x in os.environ.get('DEBUG_PAGES', '1,2,3,52,100,300,601,602,603,604').split(',') if x}
 PAGES = range(int(os.environ.get('FROM', 1)), int(os.environ.get('TO', 604)) + 1)
 os.makedirs(os.path.join(OUT, 'words-debug'), exist_ok=True)
@@ -37,26 +37,48 @@ def letter_w(t):
         elif c in 'يىةه': w += 0.9
         elif c in 'سشصضمعغكقفخحجچ': w += 1.5
         else: w += 1.0
-    return max(w, 0.45)
+    return w if w > 0 else 4.0 if not t else 0.45
 
 MUSHAFS = [int(x) for x in os.environ.get('MUSHAFS', '2,1,19').split(',') if x.strip()]   # أولهم الأساسي؛ الباقي بدائل بتتجرّب بس للصفحات المشكوك فيها
+
+def _fetch(url, strict):
+    for k in range(6 if strict else 3):
+        try:
+            r = requests.get(url, timeout=40)
+            if r.status_code == 200:
+                time.sleep(0.15); return r.json()
+            if not strict and r.status_code in (400, 404): return None
+        except Exception as e:
+            print('retry', url, e, file=sys.stderr)
+        time.sleep(1.5 * (k + 1))
+    return None
 
 def get_page(p, m=2, strict=True):
     f = os.path.join(OUT, 'words-cache', f'{p}.json' if m == 2 else f'{p}_m{m}.json')
     if os.path.exists(f):
         return json.load(open(f, encoding='utf-8'))
-    for k in range(6 if strict else 3):
-        try:
-            r = requests.get(API.format(p=p, m=m), timeout=40)
-            if r.status_code == 200:
-                j = r.json(); json.dump(j, open(f, 'w', encoding='utf-8'), ensure_ascii=False)
-                time.sleep(0.15); return j
-            if not strict and r.status_code in (400, 404): return None
-        except Exception as e:
-            print('retry', p, m, e, file=sys.stderr)
-        time.sleep(1.5 * (k + 1))
-    if strict: raise SystemExit(f'تعذّر تحميل صفحة {p} من api.quran.com')
-    return None
+    ja = _fetch(API.format(p=p, m=m), strict)
+    jb = _fetch(API_TXT.format(p=p, m=m), False)
+    if ja is None and jb is None:
+        if strict: raise SystemExit(f'تعذّر تحميل صفحة {p} من api.quran.com')
+        return None
+    base = ja if ja is not None else jb
+    txt = {}
+    if jb:
+        for v in jb.get('verses', []):
+            for w in v.get('words', []):
+                if w.get('text_uthmani'): txt[(v['id'], w['position'])] = w['text_uthmani']
+    na = nb = miss = 0
+    for v in base.get('verses', []):
+        for w in v.get('words', []):
+            na += 1
+            t = txt.get((v['id'], w['position']))
+            if t: w['text_uthmani'] = t
+            elif w.get('char_type_name') == 'word': miss += 1
+    if jb: nb = sum(len(v.get('words', [])) for v in jb.get('verses', []))
+    base['_diag'] = {'layout_tokens': na, 'text_tokens': nb, 'no_text': miss, 'layout_ok': ja is not None}
+    json.dump(base, open(f, 'w', encoding='utf-8'), ensure_ascii=False)
+    return base
 
 def otsu(g):
     h, _ = np.histogram(g, bins=256, range=(0, 256)); h = h.astype(float)
@@ -494,7 +516,8 @@ def main():
                 tried.append(f'{tag}:بلا أرقام أسطر')
                 if k == 0: break
                 continue
-            tried.append(f'{tag}:سطور-بلا-كلمات={r["orphans"]} حبر-مكشوف={r["unc"]:.1f}% كلمات={len(r["words"])} من-الجيران={r["pstats"]["from_neighbors"]} متشالة={r["pstats"]["dropped"]} شذوذ={int(r["anomaly"])}')
+            dg = (j or {}).get('_diag') or {}
+            tried.append(f'{tag}:تخطيط/نص={dg.get("layout_tokens","?")}/{dg.get("text_tokens","?")} بلا-نص={dg.get("no_text","?")} سطور-بلا-كلمات={r["orphans"]} حبر-مكشوف={r["unc"]:.1f}% كلمات={len(r["words"])} من-الجيران={r["pstats"]["from_neighbors"]} متشالة={r["pstats"]["dropped"]} شذوذ={int(r["anomaly"])}')
             r['score'] = score(r)
             if best is None or r['score'] < best['score']: best = r
             if k == 0 and not is_doubt(r): break      # الأول سليم: مفيش داعي نجرّب غيره
