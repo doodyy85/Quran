@@ -48,7 +48,8 @@ def letter_w(t):
     return w if w > 0 else 4.0 if not t else 0.45
 
 JOINPEN = float(os.environ.get('JOINPEN', 1.5))
-_JP = [0.0]   # القيمة الحالية جوه _core (بتتبدّل في analyze)   # عقوبة كل فجوة زيادة عن اللي حروف الكلمة تسمح بيه (٠ = إلغاء)
+_JP = [0.0]   # القيمة الحالية جوه _core (بتتبدّل في analyze)
+VIOL = [0]    # مجموع مخالفات حروف الوصل في آخر segment_line (فجوات زيادة عن اللي حروف الكلمة تسمح بيها)   # عقوبة كل فجوة زيادة عن اللي حروف الكلمة تسمح بيه (٠ = إلغاء)
 MUSHAFS = [int(x) for x in os.environ.get('MUSHAFS', '2,1,19').split(',') if x.strip()]   # أولهم الأساسي؛ الباقي بدائل بتتجرّب بس للصفحات المشكوك فيها
 
 def _fetch(url, strict):
@@ -188,6 +189,7 @@ def _core(ink, tokens, pitch):
     e = np.array([lw[i] * u if tokens[i][0] == 'w' else mk for i in range(n)])
     if m < n - 1:
         cuts = r - np.cumsum(e)[:-1]
+        VIOL[0] += 50
         return _fmt(l, r, cuts, n), 99.0
     P = np.concatenate([[0.0], C, [float(W)]]); Gb = np.concatenate([[0], G, [0]])
     M = len(P); INF = 1e18
@@ -208,11 +210,15 @@ def _core(ink, tokens, pitch):
         bk[i] = np.argmin(tot, axis=0); dp[i] = np.min(tot, axis=0)
     if dp[n, M - 1] >= INF / 10:
         cuts = r - np.cumsum(e)[:-1]
+        VIOL[0] += 50
         return _fmt(l, r, cuts, n), 99.0
     q = M - 1; sel = []
     for i in range(n, 0, -1):
         pq = bk[i, q]; sel.append(q); q = pq
     sel = sel[::-1]
+    pv = 0
+    for ii, jj in enumerate(sel):
+        VIOL[0] += max(0, jj - pv - 1 - int(mi_[ii])); pv = jj
     cuts = np.array([r - P[j] for j in sel[:-1]])
     return _fmt(l, r, cuts, n), float(dp[n, M - 1]) / n
 
@@ -398,7 +404,7 @@ def next_starts_surah(jn, pn):
             if first is None or k < first: first = k
     return bool(first and first[2] == 1 and first[1] in FIRSTG)
 
-JOIN_FIXED = [0]
+JOIN_FIXED = [0]; LV = {}
 def analyze(p, js, ink, rgb, mush, merge=True):
     """بيحلّل صفحة واحدة بتخطيط (طبعة) واحد ويرجّع كل النتايج من غير ما يكتب أي ملف.
     بيرجّع None لو الطبعة دي مفيهاش أرقام أسطر."""
@@ -427,17 +433,17 @@ def analyze(p, js, ink, rgb, mush, merge=True):
             if bi >= ngrid: tot += 99; continue
             band = ink[cuts[bi]:cuts[bi + 1]]
             tk = [(t[0], t[1]) for t in toks]
-            _JP[0] = 0.0
+            _JP[0] = 0.0; VIOL[0] = 0
             boxes, q = segment_line(band, tk, pitch, mk)            # التقسيم القديم بالظبط
-            if JOINPEN > 0 and boxes is not None and len(tk) > 1:
-                _JP[0] = JOINPEN
+            v_cur = VIOL[0]
+            if JOINPEN > 0 and boxes is not None and len(tk) > 1 and v_cur > 0:
+                _JP[0] = JOINPEN; VIOL[0] = 0
                 b1, q1 = segment_line(band, tk, pitch, mk)         # + قيد حروف الوصل
-                _JP[0] = 0.0
-                if b1 is not None:
-                    m0 = line_metrics(band, boxes, tk, pitch); m1 = line_metrics(band, b1, tk, pitch)
-                    # نقبل الجديد بس لو الحدود في فجوات صغيرة / القاطعة للحبر اتحسّنت ومزادتش
-                    if (m1['low'], m1['cut_ink']) < (m0['low'], m0['cut_ink']) and m1['low'] <= m0['low'] and m1['cut_ink'] <= m0['cut_ink']:
-                        boxes, q = b1, q1; JOIN_FIXED[0] += 1
+                v1 = VIOL[0]; _JP[0] = 0.0
+                # نقبل الجديد بس لو مخالفات حروف الوصل (فجوات جوه كلمة أكتر من اللي حروفها تسمح بيه) قلّت فعلًا
+                if b1 is not None and v1 < v_cur:
+                    boxes, q, v_cur = b1, q1, v1; JOIN_FIXED[0] += 1
+            LV[(off, ln)] = v_cur
             tot += q; res.append((ln, bi, toks, boxes, q))
         if best is None or tot < best[0]: best = (tot, off, res)
     tot, off, res = best
@@ -448,7 +454,7 @@ def analyze(p, js, ink, rgb, mush, merge=True):
         qs.append(q)
         if boxes is None: continue
         met = line_metrics(ink[cuts[bi]:cuts[bi + 1]], boxes, toks, pitch)
-        csvrows.append([p, ln, len(toks), round(q, 3), met['bnd'], met['cut_ink'], met['min_gap'], round(met['med_gap'], 1), met['low']])
+        csvrows.append([p, ln, len(toks), round(q, 3), met['bnd'], met['cut_ink'], met['min_gap'], round(met['med_gap'], 1), met['low'], LV.get((off, ln), 0)])
         for ti, ((kind, txt, g, pos), (bx0, bx1)) in enumerate(zip(toks, boxes)):
             if kind != 'w': continue
             cb = CB.get((bi, ti))
@@ -523,7 +529,7 @@ def suspects(result, texts):
 
 def main():
     result = {}; rep = []; bad = []; TEXTS = {}; CHOSEN = {}
-    CSV.append(['page', 'line', 'tokens', 'q', 'boundaries', 'cut_through_ink', 'min_gap_px', 'median_gap_px', 'suspicious_small_gaps'])
+    CSV.append(['page', 'line', 'tokens', 'q', 'boundaries', 'cut_through_ink', 'min_gap_px', 'median_gap_px', 'suspicious_small_gaps', 'join_viol'])
     PAGECSV[0].append('mushaf')
     for p in PAGES:
         ink, rgb = load_page(p); ih, iw = ink.shape
@@ -583,7 +589,7 @@ def main():
     bad.sort(reverse=True)
     sw = sum(1 for m in CHOSEN.values() if m != MUSHAFS[0])
     rep.append(''); rep.append(f'صفحات اتغيّرت طبعتها تلقائيًا: {sw}' + (' → ' + ', '.join(f'{p}:{m}' for p, m in CHOSEN.items() if m != MUSHAFS[0]) if sw else ''))
-    rep.append(f'أسطر اتحسّن تقسيمها بقيد حروف الوصل (مقاييسها اتحسّنت): {JOIN_FIXED[0]}')
+    rep.append(f'أسطر اتحسّن تقسيمها بقيد حروف الوصل (مخالفات حروف الوصل قلّت): {JOIN_FIXED[0]}')
     rep.append(f'كلمات مشبوهة هندسيًا (words-suspects.csv): {len(sus)}')
     rep.append('أضعف الصفحات (راجعها بالعين): ' + ', '.join(str(p) for _, p in bad[:40]))
     open(os.path.join(OUT, 'words-report.txt'), 'w', encoding='utf-8').write('\n'.join(rep))
