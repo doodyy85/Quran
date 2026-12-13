@@ -310,24 +310,51 @@ FIRSTG = set(); _g = 1
 for _c in CNT: FIRSTG.add(_g); _g += _c
 PAGECSV = [['page', 'lines_with_words', 'words', 'uncovered_ink_pct', 'orphan_text_lines', 'fallback_lines', 'api_line_anomaly']]
 CSV = []
-def page_tokens(j, p):
+def page_tokens(js, p):
+    """js = [json الصفحة p-1, json الصفحة p, json الصفحة p+1] (أي واحد ممكن يكون None).
+    كلمات الصفحة p بتتجمّع من الثلاثة (بشرط word.page_number == p للمجاورين)، لأن api.quran.com ساعات بيحط آية في قايمة صفحة
+    وكلماتها بتقول صفحة تانية، فكانت الكلمات دي بتضيع. بنشيل التكرار ونرتّب بترتيب المصحف."""
     ORDER.clear()
+    seen = {}; stats = dict(from_neighbors=0, no_line=0)
+    for k, j in enumerate(js):
+        if not j: continue
+        cur = (k == 1)
+        for v in j.get('verses', []):
+            for w in v.get('words', []):
+                pn = w.get('page_number')
+                if (pn != p) if not cur else (pn not in (None, p)): continue
+                if w.get('char_type_name') not in ('word', 'end'): continue
+                key = (v['id'], w['position'])
+                if key in seen: continue
+                ln = w.get('line_number')
+                if ln is None: stats['no_line'] += 1; continue
+                if not cur: stats['from_neighbors'] += 1
+                kind = 'e' if w.get('char_type_name') == 'end' else 'w'
+                seen[key] = (ln, kind, w.get('text_uthmani') or '', v['id'], w['position'] - 1)
     lines = {}
-    for v in j.get('verses', []):
-        for w in v.get('words', []):
-            if w.get('page_number') not in (None, p): continue
-            ln = w.get('line_number')
-            if ln is None or w.get('char_type_name') not in ('word', 'end'): continue
-            kind = 'e' if w.get('char_type_name') == 'end' else 'w'
-            lines.setdefault(ln, []).append((kind, w.get('text_uthmani') or '', v['id'], w['position'] - 1))
-            ORDER.append(ln)
-    return lines
+    for key in sorted(seen):
+        ln, kind, txt, vid, pos = seen[key]
+        lines.setdefault(ln, []).append((kind, txt, vid, pos))
+        ORDER.append(ln)
+    return lines, stats
 
-def analyze(p, j, ink, rgb, mush):
+def next_starts_surah(jn, pn):
+    """هل أول كلمة في الصفحة التالية هي أول كلمة في سورة؟ (يعني إطار اسم السورة/البسملة اللي في آخر الصفحة دي تابعين لها)"""
+    if not jn: return False
+    first = None
+    for v in jn.get('verses', []):
+        for w in v.get('words', []):
+            if w.get('page_number') not in (None, pn) or w.get('char_type_name') != 'word' or w.get('line_number') is None: continue
+            k = (w['line_number'], v['id'], w['position'])
+            if first is None or k < first: first = k
+    return bool(first and first[2] == 1 and first[1] in FIRSTG)
+
+def analyze(p, js, ink, rgb, mush):
     """بيحلّل صفحة واحدة بتخطيط (طبعة) واحد ويرجّع كل النتايج من غير ما يكتب أي ملف.
     بيرجّع None لو الطبعة دي مفيهاش أرقام أسطر."""
     ih, iw = ink.shape
-    lines = page_tokens(j, p)
+    nxt_surah = next_starts_surah(js[2], p + 1) if len(js) > 2 else False
+    lines, pstats = page_tokens(js, p)
     anomaly = any(ORDER[i] > min(ORDER[i + 1:]) for i in range(len(ORDER) - 1)) if len(ORDER) > 1 else False
     if not lines: return None
     M = max(lines); ngrid = M if p <= 2 else 15
@@ -396,9 +423,12 @@ def analyze(p, j, ink, rgb, mush):
     typ = float(np.median([masses[i] for i in have])) if have else 0
     orphans = [i + 1 for i in range(ngrid) if i not in have and (i + 1) not in {h + 1 for h in hdr} and masses[i] > 0.5 * typ and typ > 0
                and (i + 1) not in hdr]
+    if nxt_surah and have:   # إطار اسم السورة (+البسملة) اللي في آخر الصفحة وتابع للسورة اللي بتبدأ في الصفحة اللي بعدها: مش سطر ناقص
+        last = max(have)
+        orphans = [o for o in orphans if not (last + 1 <= o - 1 <= last + 2)]
     return dict(mush=mush, lines=lines, words=words, texts=texts, csv=csvrows, qs=qs, off=off,
                 mq=float(np.mean(qs)) if qs else 99, worst=max(qs) if qs else 99,
-                nfall=sum(1 for q in qs if q > 5), unc=unc_pct, orphans=orphans, anomaly=anomaly)
+                nfall=sum(1 for q in qs if q > 5), unc=unc_pct, orphans=orphans, anomaly=anomaly, pstats=pstats)
 
 def is_doubt(r):
     return r['anomaly'] or r['nfall'] > 0 or r['worst'] > 0.5 or r['unc'] > 0.5 or len(r['orphans']) > 0
@@ -440,12 +470,14 @@ def main():
         for k, m in enumerate(MUSHAFS):
             j = get_page(p, m, strict=(k == 0))
             if j is None: tried.append(f'{m}:مش اتحمّلت'); continue
-            r = analyze(p, j, ink, rgb, m)
+            jp = get_page(p - 1, m, strict=False) if p > 1 else None
+            jn = get_page(p + 1, m, strict=False) if p < 604 else None
+            r = analyze(p, [jp, j, jn], ink, rgb, m)
             if r is None:
                 tried.append(f'{m}:بلا أرقام أسطر')
                 if k == 0: break
                 continue
-            tried.append(f'{m}:سطور-بلا-كلمات={r["orphans"]} حبر-مكشوف={r["unc"]:.1f}% كلمات={len(r["words"])}')
+            tried.append(f'{m}:سطور-بلا-كلمات={r["orphans"]} حبر-مكشوف={r["unc"]:.1f}% كلمات={len(r["words"])} من-الجيران={r["pstats"]["from_neighbors"]} بلا-رقم-سطر={r["pstats"]["no_line"]}')
             r['score'] = score(r)
             if best is None or r['score'] < best['score']: best = r
             if k == 0 and not is_doubt(r): break      # الطبعة الأساسية سليمة: مفيش داعي نجرّب غيرها
@@ -460,6 +492,8 @@ def main():
         rep.append(f'{p}\tسطور={len(r["lines"])} كلمات={len(words)} جودة={r["mq"]:.2f} أسوأ-سطر={r["worst"]:.2f} تغطية={100-r["unc"]:.2f}% إزاحة={r["off"]} طبعة={r["mush"]}'
                    + ('  ← اتشالت (التسميع هنا بالآية)' + (' [أرقام أسطر API غير منتظمة]' if r['anomaly'] else '') if weak else
                       (f'  ?؟ مشكوك فيها (سطور تقسيمها تقريبي: {r["nfall"]}، حبر مكشوف: {r["unc"]:.2f}%، سطور بلا كلمات: {r["orphans"]})' if doubt else ''))
+                   + (f'  [كلمات اتجابت من الصفحات المجاورة: {r["pstats"]["from_neighbors"]}]' if r['pstats']['from_neighbors'] else '')
+                   + (f'  [كلمات بلا رقم سطر في الـAPI: {r["pstats"]["no_line"]}]' if r['pstats']['no_line'] else '')
                    + alt + (('  | جرّبنا: ' + ' ؛ '.join(tried)) if len(tried) > 1 else ''))
         if weak or doubt: bad.append((r['mq'], p))
         if p in DEBUG_PAGES or weak or doubt:
