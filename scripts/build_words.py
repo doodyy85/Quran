@@ -185,9 +185,9 @@ def _core(ink, tokens, pitch):
         m = len(C)
         if m >= n - 1: break
     mk = 0.62 * pitch; sp = 0.1 * pitch
-    lw = np.array([letter_w(t) if k == 'w' else 0 for k, t in tokens]); nm = sum(1 for k, _ in tokens if k == 'e')
+    lw = np.array([letter_w(t) if k == 'w' else (1.8 if k == 'o' else 0) for k, t in tokens]); nm = sum(1 for k, _ in tokens if k == 'e')
     u = max(1.0, (W - nm * mk - (n - 1) * sp) / max(1.0, lw.sum()))
-    e = np.array([lw[i] * u if tokens[i][0] == 'w' else mk for i in range(n)])
+    e = np.array([lw[i] * u if tokens[i][0] in ('w', 'o') else mk for i in range(n)])
     if m < n - 1:
         cuts = r - np.cumsum(e)[:-1]
         VIOL[0] += 50
@@ -294,7 +294,7 @@ def comp_boxes(ink, cuts, line_info):
         for ti, ((kind, *_), (a_, b_)) in enumerate(zip(toks, boxes)):
             d = 0 if a_ <= cx < b_ else min(abs(cx - a_), abs(cx - b_))
             if d < best: best = d; owner = ti
-        if owner is None or toks[owner][0] == 'e': continue
+        if owner is None or toks[owner][0] != 'w': continue
         put((bi, owner), x0, y0, x1, y1)
     return out
 
@@ -341,7 +341,7 @@ def line_metrics(band, boxes, tokens, pitch):
     med = float(np.median(widths)) if widths else 0.0
     bnd = 0; cut_ink = 0; gaps = []; low = 0
     for i in range(len(boxes) - 1):
-        if tokens[i][0] == 'e' or tokens[i + 1][0] == 'e': continue
+        if tokens[i][0] != 'w' or tokens[i + 1][0] != 'w': continue
         x = boxes[i][0]; bnd += 1
         if col[max(0, x - 1):x + 2].sum() > 0: cut_ink += 1
         gw = 0
@@ -378,6 +378,11 @@ def page_tokens(js, p, repair=False):
                 if not cur: stats['from_neighbors'] += 1
                 kind = 'e' if w.get('char_type_name') == 'end' else 'w'
                 seen[key] = (ln, kind, w.get('text_uthmani') or '', v['id'], w['position'] - 1)
+    rubs = {}
+    for j in js:
+        if j:
+            for v in j.get('verses', []):
+                if v.get('rub_el_hizb_number') is not None: rubs[v['id']] = v['rub_el_hizb_number']
     keys = sorted(seen)
     stats['dropped'] = 0
     if repair and keys:
@@ -395,6 +400,8 @@ def page_tokens(js, p, repair=False):
     lines = {}
     for key in keys:
         ln, kind, txt, vid, pos = seen[key]
+        if kind == 'w' and pos == 0 and (vid - 1) in rubs and vid in rubs and rubs[vid] != rubs[vid - 1]:
+            lines.setdefault(ln, []).append(('o', '\u06de', vid, -1))      # ۞ بيتحط قبل أول كلمة (ممكن يبقى مش مرسوم؛ analyze بيجرّب بيه وبدونه)
         lines.setdefault(ln, []).append((kind, txt, vid, pos))
         ORDER.append(ln)
     return lines, stats
@@ -410,7 +417,7 @@ def next_starts_surah(jn, pn):
             if first is None or k < first: first = k
     return bool(first and first[2] == 1 and first[1] in FIRSTG)
 
-JOIN_FIXED = [0]; LV = {}
+JOIN_FIXED = [0]; LV = {}; ORN_USED = [0]
 def analyze(p, js, ink, rgb, mush, merge=True):
     """بيحلّل صفحة واحدة بتخطيط (طبعة) واحد ويرجّع كل النتايج من غير ما يكتب أي ملف.
     بيرجّع None لو الطبعة دي مفيهاش أرقام أسطر."""
@@ -438,19 +445,28 @@ def analyze(p, js, ink, rgb, mush, merge=True):
             mi += ne
             if bi >= ngrid: tot += 99; continue
             band = ink[cuts[bi]:cuts[bi + 1]]
-            tk = [(t[0], t[1]) for t in toks]
-            _JP[0] = 0.0; VIOL[0] = 0
-            boxes, q = segment_line(band, tk, pitch, mk)            # التقسيم القديم بالظبط
-            v_cur = VIOL[0]
-            if JOINPEN > 0 and boxes is not None and len(tk) > 1 and v_cur > 0.5:
-                _JP[0] = JOINPEN; VIOL[0] = 0
-                b1, q1 = segment_line(band, tk, pitch, mk)         # + قيد حروف الوصل
-                v1 = VIOL[0]; _JP[0] = 0.0
-                # نقبل الجديد بس لو مخالفات حروف الوصل (فجوات جوه كلمة أكتر من اللي حروفها تسمح بيه) قلّت فعلًا
-                if b1 is not None and v1 < v_cur - 0.5:
-                    m0 = line_metrics(band, boxes, tk, pitch); m1 = line_metrics(band, b1, tk, pitch)
-                    if m1['cut_ink'] <= m0['cut_ink']:          # ما نقبلش حدود بتقطع حبر أكتر
-                        boxes, q, v_cur = b1, q1 - JOINPEN * v1 / max(1, len(tk)), v1; JOIN_FIXED[0] += 1   # نشيل العقوبة من q عشان الصفحة ما تتعلّمش مشكوك فيها بسببها
+            def seg_line(tk):
+                _JP[0] = 0.0; VIOL[0] = 0
+                boxes_, q_ = segment_line(band, tk, pitch, mk)           # التقسيم القديم بالظبط
+                v_ = VIOL[0]
+                if JOINPEN > 0 and boxes_ is not None and len(tk) > 1 and v_ > 0.5:
+                    _JP[0] = JOINPEN; VIOL[0] = 0
+                    b1_, q1_ = segment_line(band, tk, pitch, mk)         # + قيد حروف الوصل
+                    v1_ = VIOL[0]; _JP[0] = 0.0
+                    if b1_ is not None and v1_ < v_ - 0.5:
+                        m0_ = line_metrics(band, boxes_, tk, pitch); m1_ = line_metrics(band, b1_, tk, pitch)
+                        if m1_['cut_ink'] <= m0_['cut_ink']:           # ما نقبلش حدود بتقطع حبر أكتر
+                            boxes_, q_, v_ = b1_, q1_ - JOINPEN * v1_ / max(1, len(tk)), v1_; JOIN_FIXED[0] += 1
+                return boxes_, q_, v_
+            toks_nO = [t for t in toks if t[0] != 'o']
+            tk = [(t[0], t[1]) for t in toks_nO]
+            boxes, q, v_cur = seg_line(tk)                      # من غير ۞
+            if len(toks_nO) != len(toks):                        # آية بداية ربع: ممكن يكون في ۞ مرسوم قبل أول كلمة
+                tkO = [(t[0], t[1]) for t in toks]
+                bO, qO, vO = seg_line(tkO)
+                if bO is not None and (boxes is None or qO < q - 0.1 or vO < v_cur - 0.2):   # ۞ موجود فعلًا لو الجديد قلّل مخالفات حروف الوصل أو حسّن الجودة
+                    boxes, q, v_cur, toks_nO = bO, qO, vO, toks; ORN_USED[0] += 1
+            toks = toks_nO
             LV[(off, ln)] = v_cur
             tot += q; res.append((ln, bi, toks, boxes, q))
         if best is None or tot < best[0]: best = (tot, off, res)
@@ -605,6 +621,7 @@ def main():
     rep.append(f'أسطر اتحسّن تقسيمها بقيد حروف الوصل (مخالفات حروف الوصل قلّت): {JOIN_FIXED[0]}')
     _ul = [float(x[-1]) for x in PAGECSV[1:]]
     rep.append(f'حبر خفيف (حافة باهتة) مكشوف بعد التغطية: متوسط {sum(_ul)/max(1,len(_ul)):.3f}% | أقصى {max(_ul) if _ul else 0:.3f}%')
+    rep.append(f'أسطر اتعرّف فيها ۞ (علامة ربع الحزب) قبل أول كلمة: {ORN_USED[0]}')
     rep.append(f'كلمات مشبوهة هندسيًا (words-suspects.csv): {len(sus)}')
     rep.append('أضعف الصفحات (راجعها بالعين): ' + ', '.join(str(p) for _, p in bad[:40]))
     open(os.path.join(OUT, 'words-report.txt'), 'w', encoding='utf-8').write('\n'.join(rep))
