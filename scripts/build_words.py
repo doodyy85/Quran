@@ -47,6 +47,7 @@ def letter_w(t):
         else: w += 1.0
     return w if w > 0 else 4.0 if not t else 0.45
 
+TILE = os.environ.get('TILE', '0') != '0'   # صندوق الكلمة = اتحاد (الحبر ∪ حدود الكلمة × السطر كله) فمفيش فجوات بين الأغطية ومفيش حبر خفيف يطلع
 JOINPEN = float(os.environ.get('JOINPEN', 1.5))
 _JP = [0.0]   # القيمة الحالية جوه _core (بتتبدّل في analyze)
 VIOL = [0]    # مجموع مخالفات حروف الوصل في آخر segment_line (فجوات زيادة عن اللي حروف الكلمة تسمح بيها)   # عقوبة كل فجوة زيادة عن اللي حروف الكلمة تسمح بيه (٠ = إلغاء)
@@ -194,7 +195,12 @@ def _core(ink, tokens, pitch):
     P = np.concatenate([[0.0], C, [float(W)]]); Gb = np.concatenate([[0], G, [0]])
     M = len(P); INF = 1e18
     mi_ = np.array([max_inner_gaps(t) if k == 'w' else 0 for k, t in tokens])
-    inner = np.arange(M)[None, :] - np.arange(M)[:, None] - 1       # عدد الفجوات اللي بين حدّين
+    # وزن كل فجوة: الفجوات الصغيرة جدًا غالبًا ضوضاء (مش فجوة حقيقية) فوزنها قليل
+    gw = np.clip(np.concatenate([[0.0], np.asarray(G, float), [0.0]]) / max(4.0, 0.6 * float(np.median(np.abs(G))) if len(G) else 4.0), 0.0, 1.0)
+    cs = np.cumsum(gw)
+    inner = np.zeros((M, M))
+    ia, ib = np.meshgrid(np.arange(M), np.arange(M), indexing='ij')
+    inner = np.where(ib > ia, cs[np.maximum(ib - 1, 0)] - cs[ia], 0.0)        # مجموع أوزان الفجوات اللي بين حدّين
     dp = np.full((n + 1, M), INF); bk = np.full((n + 1, M), -1, dtype=int); dp[0, 0] = 0
     w = P[None, :] - P[:, None]
     for i in range(1, n + 1):
@@ -218,7 +224,7 @@ def _core(ink, tokens, pitch):
     sel = sel[::-1]
     pv = 0
     for ii, jj in enumerate(sel):
-        VIOL[0] += max(0, jj - pv - 1 - int(mi_[ii])); pv = jj
+        VIOL[0] += max(0.0, float(inner[pv, jj]) - int(mi_[ii])); pv = jj
     cuts = np.array([r - P[j] for j in sel[:-1]])
     return _fmt(l, r, cuts, n), float(dp[n, M - 1]) / n
 
@@ -436,13 +442,15 @@ def analyze(p, js, ink, rgb, mush, merge=True):
             _JP[0] = 0.0; VIOL[0] = 0
             boxes, q = segment_line(band, tk, pitch, mk)            # التقسيم القديم بالظبط
             v_cur = VIOL[0]
-            if JOINPEN > 0 and boxes is not None and len(tk) > 1 and v_cur > 0:
+            if JOINPEN > 0 and boxes is not None and len(tk) > 1 and v_cur > 0.5:
                 _JP[0] = JOINPEN; VIOL[0] = 0
                 b1, q1 = segment_line(band, tk, pitch, mk)         # + قيد حروف الوصل
                 v1 = VIOL[0]; _JP[0] = 0.0
                 # نقبل الجديد بس لو مخالفات حروف الوصل (فجوات جوه كلمة أكتر من اللي حروفها تسمح بيه) قلّت فعلًا
-                if b1 is not None and v1 < v_cur:
-                    boxes, q, v_cur = b1, q1, v1; JOIN_FIXED[0] += 1
+                if b1 is not None and v1 < v_cur - 0.5:
+                    m0 = line_metrics(band, boxes, tk, pitch); m1 = line_metrics(band, b1, tk, pitch)
+                    if m1['cut_ink'] <= m0['cut_ink']:          # ما نقبلش حدود بتقطع حبر أكتر
+                        boxes, q, v_cur = b1, q1 - JOINPEN * v1 / max(1, len(tk)), v1; JOIN_FIXED[0] += 1   # نشيل العقوبة من q عشان الصفحة ما تتعلّمش مشكوك فيها بسببها
             LV[(off, ln)] = v_cur
             tot += q; res.append((ln, bi, toks, boxes, q))
         if best is None or tot < best[0]: best = (tot, off, res)
@@ -454,12 +462,14 @@ def analyze(p, js, ink, rgb, mush, merge=True):
         qs.append(q)
         if boxes is None: continue
         met = line_metrics(ink[cuts[bi]:cuts[bi + 1]], boxes, toks, pitch)
-        csvrows.append([p, ln, len(toks), round(q, 3), met['bnd'], met['cut_ink'], met['min_gap'], round(met['med_gap'], 1), met['low'], LV.get((off, ln), 0)])
+        csvrows.append([p, ln, len(toks), round(q, 3), met['bnd'], met['cut_ink'], met['min_gap'], round(met['med_gap'], 1), met['low'], round(LV.get((off, ln), 0), 1)])
         for ti, ((kind, txt, g, pos), (bx0, bx1)) in enumerate(zip(toks, boxes)):
             if kind != 'w': continue
             cb = CB.get((bi, ti))
             if cb:   # صندوق الكلمة = اتحاد كل الحبر اللي ينتمي لها (+ هامش بسيط)
                 x0, y0, x1, y1 = cb[0] - 2, cb[1] - 2, cb[2] + 2, cb[3] + 2
+                if TILE:   # + بلاطة: حدود الكلمة الأفقية × السطر كله، عشان حتى حافة الحبر الباهتة تتغطّى
+                    x0 = min(x0, bx0); x1 = max(x1, bx1); y0 = min(y0, cuts[bi]); y1 = max(y1, cuts[bi + 1])
             else:    # مفيش حبر اتنسب لها: نرجع لحدود السطر
                 x0, y0, x1, y1 = bx0, cuts[bi], bx1, cuts[bi + 1]
             x0 = max(0, x0); y0 = max(0, y0); x1 = min(iw, x1); y1 = min(ih, y1)
@@ -476,6 +486,9 @@ def analyze(p, js, ink, rgb, mush, merge=True):
     for w in words:
         x0_ = int(w[2] * iw / 1000); y0_ = int(w[3] * ih / 1000)
         cov[y0_:y0_ + int(w[5] * ih / 1000) + 1, x0_:x0_ + int(w[4] * iw / 1000) + 1] = True
+    gray = np.asarray(rgb.convert('L')); light = gray < 235
+    unc_l = int((light & tm & ~cov).sum()); tot_l = int((light & tm).sum())
+    unc_light = 100.0 * unc_l / tot_l if tot_l else 0.0
     tot_ink = int((ink & tm).sum()); unc = int((ink & tm & ~cov).sum())
     unc_pct = 100.0 * unc / tot_ink if tot_ink else 0.0
     # سطور فيها حبر نص بس مفيهاش كلمات من الـAPI (غير اسم السورة والبسملة) = اختلاف ترقيم/تخطيط الصفحة
@@ -495,7 +508,7 @@ def analyze(p, js, ink, rgb, mush, merge=True):
         orphans = [o for o in orphans if not (last + 1 <= o - 1 <= last + 2)]
     return dict(mush=mush, merge=merge, lines=lines, words=words, texts=texts, csv=csvrows, qs=qs, off=off,
                 mq=float(np.mean(qs)) if qs else 99, worst=max(qs) if qs else 99,
-                nfall=sum(1 for q in qs if q > 5), unc=unc_pct, orphans=orphans, anomaly=anomaly, pstats=pstats)
+                nfall=sum(1 for q in qs if q > 5), unc=unc_pct, unc_light=unc_light, orphans=orphans, anomaly=anomaly, pstats=pstats)
 
 def is_doubt(r):
     return r['anomaly'] or r['nfall'] > 0 or r['worst'] > 0.5 or r['unc'] > 0.5 or len(r['orphans']) > 0
@@ -530,7 +543,7 @@ def suspects(result, texts):
 def main():
     result = {}; rep = []; bad = []; TEXTS = {}; CHOSEN = {}
     CSV.append(['page', 'line', 'tokens', 'q', 'boundaries', 'cut_through_ink', 'min_gap_px', 'median_gap_px', 'suspicious_small_gaps', 'join_viol'])
-    PAGECSV[0].append('mushaf')
+    PAGECSV[0].append('mushaf'); PAGECSV[0].append('uncovered_light_pct')
     for p in PAGES:
         ink, rgb = load_page(p); ih, iw = ink.shape
         best = None; tried = []
@@ -558,7 +571,7 @@ def main():
         doubt = (not weak) and is_doubt(r)
         CHOSEN[p] = r['mush']
         result[str(p)] = [] if weak else words
-        PAGECSV.append([p, len(r['lines']), len(words), round(r['unc'], 3), ';'.join(map(str, r['orphans'])), r['nfall'], int(r['anomaly']), r['mush']])
+        PAGECSV.append([p, len(r['lines']), len(words), round(r['unc'], 3), ';'.join(map(str, r['orphans'])), r['nfall'], int(r['anomaly']), r['mush'], round(r['unc_light'], 3)])
         alt = '' if r['mush'] == MUSHAFS[0] else f'  [اتغيّرت الطبعة إلى {r["mush"]}]'
         rep.append(f'{p}\tسطور={len(r["lines"])} كلمات={len(words)} جودة={r["mq"]:.2f} أسوأ-سطر={r["worst"]:.2f} تغطية={100-r["unc"]:.2f}% إزاحة={r["off"]} طبعة={r["mush"]}'
                    + ('  ← اتشالت (التسميع هنا بالآية)' + (' [أرقام أسطر API غير منتظمة]' if r['anomaly'] else '') if weak else
@@ -590,6 +603,8 @@ def main():
     sw = sum(1 for m in CHOSEN.values() if m != MUSHAFS[0])
     rep.append(''); rep.append(f'صفحات اتغيّرت طبعتها تلقائيًا: {sw}' + (' → ' + ', '.join(f'{p}:{m}' for p, m in CHOSEN.items() if m != MUSHAFS[0]) if sw else ''))
     rep.append(f'أسطر اتحسّن تقسيمها بقيد حروف الوصل (مخالفات حروف الوصل قلّت): {JOIN_FIXED[0]}')
+    _ul = [float(x[-1]) for x in PAGECSV[1:]]
+    rep.append(f'حبر خفيف (حافة باهتة) مكشوف بعد التغطية: متوسط {sum(_ul)/max(1,len(_ul)):.3f}% | أقصى {max(_ul) if _ul else 0:.3f}%')
     rep.append(f'كلمات مشبوهة هندسيًا (words-suspects.csv): {len(sus)}')
     rep.append('أضعف الصفحات (راجعها بالعين): ' + ', '.join(str(p) for _, p in bad[:40]))
     open(os.path.join(OUT, 'words-report.txt'), 'w', encoding='utf-8').write('\n'.join(rep))
