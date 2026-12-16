@@ -122,7 +122,7 @@ html[data-frame=orn]{--bw:40px}
 .mph>span,.mph .sbtn{display:block;background:none!important;border:0!important;border-radius:0;clip-path:none;padding:0 6px;text-align:center;color:var(--ink);font-weight:700;font-size:15px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit}
 .mkc{position:absolute;background:var(--acc);mix-blend-mode:lighten;pointer-events:none}
 html[data-inv="1"] .mkc{mix-blend-mode:multiply}
-.cov2 .cw:not(.off){box-sizing:content-box;border:2.5px solid var(--paper);margin:-2.5px}.cov2 .cw.err:not(.off){border-color:#e7b4b4}
+.cov2 .cw:not(.off){box-sizing:content-box;border:0 solid var(--paper);border-top-width:3px;border-bottom-width:3px;margin:-3px 0}.cov2 .cw.err:not(.off){border-color:#e7b4b4}
 .cv{position:absolute;background:var(--paper);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--green) 22%,transparent)}
 .cv.off{display:none}.cw{position:absolute;background:var(--paper)}.cw.off{display:none}.cw:not(.off){box-shadow:0 0 0 2px var(--paper)}.cw.err:not(.off){background:#e7b4b4;box-shadow:0 0 0 2px #e7b4b4}.cw.err.off,.cv.err.off{display:block;background:rgba(225,30,30,.32);mix-blend-mode:multiply}body.wdbg .cw.dbg{background:rgba(255,0,0,.06)!important;outline:1px solid rgba(220,0,0,.85);display:block!important;pointer-events:none}#flagp{display:none;position:fixed;left:10px;bottom:150px;z-index:35;background:#b3261e;color:#fff;border:0;border-radius:18px;padding:9px 14px;font:600 14px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.35)}body.wdbg #flagp{display:block}#hidb.on,#micb.on{background:var(--gold)!important;box-shadow:0 0 0 2px rgba(255,255,255,.9) inset}.cw.bad{background:color-mix(in srgb,#d33 24%,var(--paper))}
 .kc{border:1.5px solid var(--gold);border-radius:14px;padding:8px 12px;margin:10px 0;background:color-mix(in srgb,var(--gold) 10%,transparent)}
@@ -220,7 +220,7 @@ function banSVG(c,paper){
   return 'data:image/svg+xml,'+encodeURIComponent(svg);
 }
 const S=JSON.parse(localStorage.getItem('rub3')||'{}');
-const ST={v:3,theme:S.theme||(S.dark?'night':'light'),frame:S.v>=3?(S.frame||'orn'):'orn',shade:S.shade!==false,veil:S.veil||.78,mode:S.mode||'stop',tfs:S.tfs||16,dl:S.dl||0,acc:S.v>=3?(S.acc||'blue'):((S.acc&&S.acc!=='auto')?S.acc:'blue'),hide:!!S.hide,numc:S.numc!==false,rem:S.rem!==false,hf:S.hf||{},wdbg:!!S.wdbg,cov2:!!S.cov2,tl:!!S.tl,dbg:!!S.dbg,tlw:!!S.tlw,tlbeep:S.tlbeep===undefined?!navigator.vibrate:!!S.tlbeep,tlhint:S.tlhint!==false,strict:S.strict!==false};
+const ST={v:3,theme:S.theme||(S.dark?'night':'light'),frame:S.v>=3?(S.frame||'orn'):'orn',shade:S.shade!==false,veil:S.veil||.78,mode:S.mode||'stop',tfs:S.tfs||16,dl:S.dl||0,acc:S.v>=3?(S.acc||'blue'):((S.acc&&S.acc!=='auto')?S.acc:'blue'),hide:!!S.hide,numc:S.numc!==false,rem:S.rem!==false,hf:S.hf||{},wdbg:!!S.wdbg,cov2:S.cov2!==false,tl:!!S.tl,dbg:!!S.dbg,tlw:!!S.tlw,tlbeep:S.tlbeep===undefined?!navigator.vibrate:!!S.tlbeep,tlhint:S.tlhint!==false,strict:S.strict!==false};
 let rub=+new URLSearchParams(location.search).get('r')||S.rub||1, ayahs=[], TAF=[], cur=-1, playing=false, first=true, zoomed=false, LASTQ=null;
 $('rec').value=S.rec||'Alafasy_128kbps';
 var TLHIDE=false;const save=()=>localStorage.setItem('rub3',JSON.stringify({rub,rec:$('rec').value,...ST,hide:ST.hide&&!TLHIDE}));
@@ -342,7 +342,9 @@ let GOOD=0;
 const cand=p=>[p+'.webp','pages/'+Math.floor((p-1)/100)+'/'+p+'.webp','pages/'+p+'.webp'];
 function nx(im){const p=+im.dataset.p,i=(+im.dataset.i||0)+1,c=cand(p);if(i<c.length){im.dataset.i=i;im.src=c[i];}else im.alt='تعذّر تحميل الصفحة';}
 function okI(im){GOOD=+im.dataset.i||0;}
+var WDT=false;
 function pages(q){
+  if(ST.hide&&!WD&&!WDT){WDT=true;loadWords();}   // أغطية الكلمات (مش أغطية الآيات) حتى لو مفيش تسميع
   const a=q.ayahs,f=a[0],l=a[a.length-1];
   const rg='الحزب '+ar(Math.ceil(rub/4))+' · ربع '+ar(rub)+' / ٢٤٠ — '+SN[f.sn-1]+' '+ar(f.numberInSurah)+' ← '+SN[l.sn-1]+' '+ar(l.numberInSurah);
   const ps=[...new Set(a.map(x=>x.page))].sort((x,y)=>x-y);curP=ps[0];
@@ -511,7 +513,7 @@ function buildSettings(){
   const T=(id,on,label,sub)=>'<div class="row"><span class="rl">'+label+(sub?'<small>'+sub+'</small>':'')+'</span><button class="tg'+(on?' on':'')+'" id="'+id+'" aria-label="'+label+'"></button></div>';
   const SC=(k,ic,title,body,cls)=>'<details class="sc'+(cls?' '+cls:'')+'" data-k="'+k+'"'+(SETOPEN[k]?' open':'')+'><summary><span class="ic">'+ic+'</span><span>'+title+'</span></summary><div class="sb">'+body+'</div></details>';
   const sLook='<h5>الثيم</h5><div class="chips">'+th+'</div><h5>لون المصحف</h5><div class="chips">'+ac+'</div><h5>الإطار</h5><div class="chips">'+fr+'</div>'+T('tgn',ST.numc,'تلوين أرقام الآيات','بلون المصحف');
-  const sMem=T('tgh',ST.hide,'إخفاء الآيات','دوس على آية تظهر')+T('tgs',ST.shade,'تظليل ما خارج الربع','إخفاء الآيات اللي مش في الربع')+T('tgcv',ST.cov2,'تغطية أقوى للكلمات المخفية','جرّبها لو لسه بتظهر شخبطة رفيعة تحت الأسطر')+'<div class="row"><span class="rl">قوة التظليل</span><input type="range" id="vs" min="45" max="95" value="'+Math.round(ST.veil*100)+'"></div>';
+  const sMem=T('tgh',ST.hide,'إخفاء الآيات','دوس على آية تظهر')+T('tgs',ST.shade,'تظليل ما خارج الربع','إخفاء الآيات اللي مش في الربع')+T('tgcv',ST.cov2,'تغطية أقوى للكلمات المخفية','بتمنع ظهور شخبطة رفيعة تحت الأسطر')+'<div class="row"><span class="rl">قوة التظليل</span><input type="range" id="vs" min="45" max="95" value="'+Math.round(ST.veil*100)+'"></div>';
   const sLis='<h5>لما الربع يخلص</h5><div class="chips">'+md+'</div><h5>التفسير</h5><div class="row"><span class="rl">حجم الخط</span><input type="range" id="tfs" min="13" max="26" value="'+ST.tfs+'"></div>';
   const sInfo='<p class="nt">من غير خيار الزرار ده التطبيق مش بيحمّل أي حاجة. مع الإخفاء شغّال: الآية بتظهر لما تقراها وتعدّي للي بعدها. من غير الإخفاء: قول آية والتطبيق يفتحها. بيكشف الكلمات الغلط أو الناقصة، مش التجويد. مبني على Tilawa (tilawa.dev) — كود MIT ونموذج CC BY 4.0. الصوت بيتعالج على جهازك ومش بيتبعت لأي حد.</p>';
   const sTools=T('tgx',ST.wdbg,'مراجعة حدود الكلمات','مستطيلات حمرا + زرار 🚩 لتعليم الصفحة الغلط')+'<div class="row"><span class="rl">نسخ أرقام الصفحات الغلط</span><button class="btn o" id="cpbad">📋 نسخ</button></div>'+T('tgd',ST.dbg,'شاشة تشخيص التسميع','أحداث حيّة على الشاشة')+'<div class="row"><span class="rl">نسخ آخر أحداث التسميع</span><button class="btn o" id="tlcp">📋 نسخ</button></div><p id="tlerr" class="nt" style="direction:ltr;text-align:left"></p>';
@@ -945,7 +947,7 @@ function hzListen(id,kind){
 $('hzc').onclick=closeAll;
 
 // ---------- تذكيرات وتحديث ----------
-const APPV=18;
+const APPV=19;
 function pendingList(){
   const out=[],today=todayS();
   KH.forEach(k=>{if(k.ptr<240&&khDay(k)>=0&&khExp(k)>k.ptr)out.push('ورد «'+k.name+'»');});
