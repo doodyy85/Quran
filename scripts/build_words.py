@@ -498,7 +498,7 @@ def analyze(p, js, ink, rgb, mush, merge=True):
         if boxes_ is None: continue
         tm[cuts[bi_]:cuts[bi_ + 1], :] = True
         for (kind_, *_r), (ax, bx) in zip(toks_, boxes_):
-            if kind_ == 'e': cov[cuts[bi_]:cuts[bi_ + 1], max(0, int(ax)):int(bx)] = True
+            if kind_ in ('e', 'o'): cov[cuts[bi_]:cuts[bi_ + 1], max(0, int(ax)):int(bx)] = True   # علامة رقم الآية و۞ مش بتتغطّى بقصد، فمش بتتحسب حبر مكشوف
     for w in words:
         x0_ = int(w[2] * iw / 1000); y0_ = int(w[3] * ih / 1000)
         cov[y0_:y0_ + int(w[5] * ih / 1000) + 1, x0_:x0_ + int(w[4] * iw / 1000) + 1] = True
